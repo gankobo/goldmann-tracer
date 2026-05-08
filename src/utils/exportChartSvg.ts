@@ -144,28 +144,19 @@ function buildScotomaLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement
   }
 
   for (const sc of scotomas) {
-    const hatchId = `export-scotoma-hatch-${sc.id}`;
+    const clipId = `export-scotoma-clip-${sc.id}`;
     const maskId = `export-scotoma-mask-${sc.id}`;
+    const scotomaPath = sc.closed ? catmullRomClosedPath(sc.points) : '';
     const holePaths = isopterPathsByStimulus.get(sc.stimulusId) ?? [];
 
-    const pattern = el('pattern');
-    setAttrs(pattern, {
-      id: hatchId,
-      patternUnits: 'userSpaceOnUse',
-      width: '2.5',
-      height: '2.5',
-      patternTransform: 'rotate(45)',
-    });
-    pattern.appendChild(
-      line(0, 0, 0, 2.5, {
-        stroke: sc.color,
-        'stroke-width': '0.6',
-        'stroke-opacity': '0.7',
-      })
-    );
-    defs.appendChild(pattern);
+    if (scotomaPath) {
+      const clip = el('clipPath');
+      clip.setAttribute('id', clipId);
+      clip.appendChild(path(scotomaPath, { fill: '#000000' }));
+      defs.appendChild(clip);
+    }
 
-    if (sc.closed && holePaths.length > 0) {
+    if (sc.closed && scotomaPath && holePaths.length > 0) {
       const mask = el('mask');
       mask.setAttribute('id', maskId);
       mask.appendChild(
@@ -193,7 +184,7 @@ function buildScotomaLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement
       const fillGroup = el('g');
       if (maskRef) fillGroup.setAttribute('mask', maskRef);
       fillGroup.appendChild(path(pathData, { fill: sc.color, 'fill-opacity': '0.15', stroke: 'none' }));
-      fillGroup.appendChild(path(pathData, { fill: `url(#export-scotoma-hatch-${sc.id})`, stroke: 'none' }));
+      fillGroup.appendChild(buildHatchLines(sc.id, sc.color));
       group.appendChild(fillGroup);
       group.appendChild(scotomaStroke(pathData, sc));
     } else if (pathData) {
@@ -250,9 +241,38 @@ function buildLegend(isopters: Isopter[], scotomas: Scotoma[]): SVGElement {
       group.appendChild(
         rect(LEGEND_X, y + 1, 10, 3, { fill: sc.color, 'fill-opacity': '0.18', stroke: sc.color, 'stroke-width': '0.4' })
       );
+      for (let offset = -2; offset <= 10; offset += 3) {
+        group.appendChild(
+          line(LEGEND_X + offset, y + 4, LEGEND_X + offset + 4, y + 1, {
+            stroke: sc.color,
+            'stroke-width': '0.35',
+            'stroke-opacity': '0.85',
+          })
+        );
+      }
     }
     group.appendChild(text(preset.label, LEGEND_X + 14, y, legendTextAttrs()));
   });
+
+  return group;
+}
+
+function buildHatchLines(scotomaId: string, color: string): SVGGElement {
+  const group = el('g');
+  setAttrs(group, {
+    'clip-path': `url(#export-scotoma-clip-${scotomaId})`,
+    'pointer-events': 'none',
+  });
+
+  for (let offset = -210; offset <= 210; offset += 4) {
+    group.appendChild(
+      line(offset, VIEW_BOX_HALF_EXTENT, offset + 200, -VIEW_BOX_HALF_EXTENT, {
+        stroke: color,
+        'stroke-width': '0.45',
+        'stroke-opacity': '0.7',
+      })
+    );
+  }
 
   return group;
 }
