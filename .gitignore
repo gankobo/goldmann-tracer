@@ -8,6 +8,7 @@ dist/
 .idea/
 .vscode/
 .claude/
+CLAUDE.md
 *.tsbuildinfo
 vite.config.d.ts
 vite.config.js
