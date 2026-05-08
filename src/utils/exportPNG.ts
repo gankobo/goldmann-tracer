@@ -10,6 +10,9 @@ import { exportFilename } from './exportJSON';
 export async function exportPNG(scale = 2) {
   const { svg, width, height } = buildExportChartSvg();
   const xml = serializeSvg(svg);
+  if (xml.includes('<image')) {
+    throw new Error('Export chart SVG unexpectedly contains an image element.');
+  }
   const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
   const svgUrl = URL.createObjectURL(svgBlob);
 

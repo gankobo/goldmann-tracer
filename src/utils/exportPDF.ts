@@ -1,5 +1,4 @@
 import { jsPDF } from 'jspdf';
-import 'svg2pdf.js';
 import { buildExportChartSvg, serializeSvg } from './exportChartSvg';
 import { exportFilename } from './exportJSON';
 
@@ -14,24 +13,17 @@ export async function exportPDF() {
   const { svg } = buildExportChartSvg();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-  try {
-    await doc.svg(svg, {
-      x: 8,
-      y: 8,
-      width: 281,
-      height: 194,
-    });
-  } catch (err) {
-    console.warn('svg2pdf rendering failed, falling back to raster:', err);
-    const dataUrl = await rasterizeSvgToDataUrl(svg);
-    doc.addImage(dataUrl, 'PNG', 8, 8, 281, 194);
-  }
+  const dataUrl = await rasterizeSvgToDataUrl(svg);
+  doc.addImage(dataUrl, 'PNG', 8, 8, 281, 194);
 
   doc.save(exportFilename('pdf'));
 }
 
 async function rasterizeSvgToDataUrl(svg: SVGSVGElement): Promise<string> {
   const xml = serializeSvg(svg);
+  if (xml.includes('<image')) {
+    throw new Error('Export chart SVG unexpectedly contains an image element.');
+  }
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
