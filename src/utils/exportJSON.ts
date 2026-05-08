@@ -8,9 +8,9 @@ import type { ExportSnapshot } from '../store/types';
  */
 export function exportJSON() {
   const s = useAppStore.getState();
-  const hasSctomas = s.scotomas.length > 0;
+  const hasScotomas = s.scotomas.length > 0;
   const snapshot: ExportSnapshot = {
-    schemaVersion: hasSctomas ? 2 : 1,
+    schemaVersion: hasScotomas ? 2 : 1,
     exportedAt: new Date().toISOString(),
     patient: s.patient,
     eye: s.eye,
@@ -19,7 +19,7 @@ export function exportJSON() {
       : null,
     calibration: { points: s.calibrationPoints, matrix: s.affineMatrix },
     isopters: s.isopters,
-    ...(hasSctomas ? { scotomas: s.scotomas } : {}),
+    ...(hasScotomas ? { scotomas: s.scotomas } : {}),
   };
 
   const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });

@@ -14,16 +14,21 @@ export function Sidebar() {
   const selectedStimulusId = useAppStore((s) => s.selectedStimulusId);
   const setSelectedStimulusId = useAppStore((s) => s.setSelectedStimulusId);
   const createIsopterFromPreset = useAppStore((s) => s.createIsopterFromPreset);
+  const createScotomaFromPreset = useAppStore((s) => s.createScotomaFromPreset);
   const setTool = useAppStore((s) => s.setTool);
   const affineMatrix = useAppStore((s) => s.affineMatrix);
-  const createScotomaFromPreset = useAppStore((s) => s.createScotomaFromPreset);
 
   const eyes: Eye[] = ['OD', 'OS'];
 
   return (
     <aside className="app__sidebar">
+      <div className="sidebar__section release-note">
+        <strong>Research / education use only.</strong>
+        <span> Files are processed locally in this browser. Do not use as a medical device.</span>
+      </div>
+
       <div className="sidebar__section">
-        <h3>Eye / 検査眼</h3>
+        <h3>Eye</h3>
         <div className="eye-toggle">
           {eyes.map((e) => (
             <button
@@ -38,7 +43,7 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar__section patient-form">
-        <h3>Patient / 患者情報</h3>
+        <h3>Patient / Exam</h3>
         <div className="sidebar__field">
           <label>ID hash</label>
           <input
@@ -56,10 +61,7 @@ export function Sidebar() {
         </div>
         <div className="sidebar__field">
           <label>Examiner</label>
-          <input
-            value={patient.examiner}
-            onChange={(e) => setPatient({ examiner: e.target.value })}
-          />
+          <input value={patient.examiner} onChange={(e) => setPatient({ examiner: e.target.value })} />
         </div>
         <div className="sidebar__field">
           <label>VA</label>
@@ -72,7 +74,7 @@ export function Sidebar() {
         <div className="sidebar__field">
           <label>Refraction</label>
           <input
-            placeholder="−1.50 cyl..."
+            placeholder="-1.50 cyl..."
             value={patient.refraction}
             onChange={(e) => setPatient({ refraction: e.target.value })}
           />
@@ -87,21 +89,15 @@ export function Sidebar() {
         </div>
         <div className="sidebar__field">
           <label>Comments</label>
-          <textarea
-            value={patient.comments}
-            onChange={(e) => setPatient({ comments: e.target.value })}
-          />
+          <textarea value={patient.comments} onChange={(e) => setPatient({ comments: e.target.value })} />
         </div>
       </div>
 
       <div className="sidebar__section">
-        <h3>New Isopter / 新規イソプター</h3>
+        <h3>New Isopter</h3>
         <div className="sidebar__field">
           <label>Stimulus</label>
-          <select
-            value={selectedStimulusId}
-            onChange={(e) => setSelectedStimulusId(e.target.value)}
-          >
+          <select value={selectedStimulusId} onChange={(e) => setSelectedStimulusId(e.target.value)}>
             {STIMULUS_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
@@ -110,16 +106,9 @@ export function Sidebar() {
           </select>
         </div>
         <button
-          className="toolbar__btn"
-          style={{
-            width: '100%',
-            background: '#2563eb',
-            color: '#fff',
-            borderColor: '#2563eb',
-            padding: 6,
-          }}
+          className="toolbar__btn primary-action"
           disabled={!affineMatrix}
-          title={affineMatrix ? '' : 'まずキャリブレーションを完了してください'}
+          title={affineMatrix ? '' : 'Complete calibration before tracing.'}
           onClick={() => {
             createIsopterFromPreset(selectedStimulusId);
             setTool('trace');
@@ -140,19 +129,11 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar__section">
-        <h3>Scotoma / 暗点</h3>
+        <h3>Scotoma</h3>
         <button
-          className="toolbar__btn"
-          style={{
-            width: '100%',
-            background: '#b91c1c',
-            color: '#fff',
-            borderColor: '#b91c1c',
-            padding: 6,
-            marginBottom: 8,
-          }}
+          className="toolbar__btn scotoma-action"
           disabled={!affineMatrix}
-          title={affineMatrix ? '' : 'まずキャリブレーションを完了してください'}
+          title={affineMatrix ? '' : 'Complete calibration before tracing.'}
           onClick={() => {
             createScotomaFromPreset(selectedStimulusId);
             setTool('trace-scotoma');

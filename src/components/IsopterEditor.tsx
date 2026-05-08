@@ -8,7 +8,7 @@ export function IsopterEditor() {
   if (!active) {
     return (
       <div style={{ color: '#9ca3af', fontSize: 12 }}>
-        (左のリストでイソプターを選択するか、新規作成してください)
+        (Select an isopter from the list or create a new one.)
       </div>
     );
   }
@@ -16,8 +16,6 @@ export function IsopterEditor() {
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
     if (!preset) return;
-    // Update label and stimulus reference; KEEP existing color/thickness so user-customized
-    // colors don't get lost. They can manually re-pick the default color if they want.
     updateIsopter(active.id, { stimulusId: preset.id, label: preset.label });
   };
 
@@ -47,10 +45,9 @@ export function IsopterEditor() {
           onChange={(e) => updateIsopter(active.id, { color: e.target.value })}
         />
         <button
-          className="toolbar__btn"
-          style={{ background: '#fff', color: '#374151', border: '1px solid #d1d5db' }}
+          className="toolbar__btn editor-secondary-btn"
           onClick={onResetColor}
-          title="プリセットの既定色に戻す"
+          title="Restore the preset color and thickness"
         >
           Reset
         </button>
@@ -85,20 +82,18 @@ export function IsopterEditor() {
         <label>Status</label>
         {active.closed ? (
           <button
-            className="toolbar__btn"
-            style={{ background: '#fff', color: '#374151', border: '1px solid #d1d5db' }}
+            className="toolbar__btn editor-secondary-btn"
             onClick={() => updateIsopter(active.id, { closed: false })}
-            title="再び開いて点を追加できるようにする"
+            title="Reopen this isopter so more points can be added"
           >
             Reopen
           </button>
         ) : (
           <button
-            className="toolbar__btn"
-            style={{ background: '#10b981', color: '#fff', border: '1px solid #059669' }}
+            className="toolbar__btn editor-close-btn"
             onClick={() => updateIsopter(active.id, { closed: true })}
             disabled={active.points.length < 3}
-            title="イソプターを閉じて完了する"
+            title="Close and finish this isopter"
           >
             Close
           </button>

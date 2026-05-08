@@ -8,7 +8,7 @@ export function IsopterList() {
   const deleteIsopter = useAppStore((s) => s.deleteIsopter);
 
   if (isopters.length === 0) {
-    return <div style={{ color: '#9ca3af', fontSize: 12 }}>(イソプター未作成)</div>;
+    return <div style={{ color: '#9ca3af', fontSize: 12 }}>(No isopters yet)</div>;
   }
 
   return (
@@ -26,7 +26,7 @@ export function IsopterList() {
               checked={iso.visible}
               onChange={(e) => updateIsopter(iso.id, { visible: e.target.checked })}
               onClick={(e) => e.stopPropagation()}
-              title="表示/非表示"
+              title="Show or hide"
             />
             <span className="isopter-row__swatch" style={{ background: iso.color }} />
             <span className="isopter-row__label">{iso.label}</span>
@@ -35,15 +35,15 @@ export function IsopterList() {
             </span>
             <button
               className="isopter-row__btn"
-              title="削除"
+              title="Delete"
               onClick={(e) => {
                 e.stopPropagation();
-                if (confirm(`イソプター "${iso.label}" を削除しますか?`)) {
+                if (confirm(`Delete isopter "${iso.label}"?`)) {
                   deleteIsopter(iso.id);
                 }
               }}
             >
-              ✕
+              x
             </button>
           </div>
         );

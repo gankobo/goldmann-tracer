@@ -4,6 +4,7 @@ dist/
 *.local
 .vite/
 *.log
+*-dist.zip
 .idea/
 .vscode/
 .claude/

@@ -8,7 +8,7 @@ export function ScotomaEditor() {
   if (!active) {
     return (
       <div style={{ color: '#9ca3af', fontSize: 12 }}>
-        (暗点を選択するか、新規作成してください)
+        (Select a scotoma or create a new one.)
       </div>
     );
   }
@@ -33,10 +33,7 @@ export function ScotomaEditor() {
       </div>
       <div className="sidebar__field">
         <label>Label</label>
-        <input
-          value={active.label}
-          onChange={(e) => updateScotoma(active.id, { label: e.target.value })}
-        />
+        <input value={active.label} onChange={(e) => updateScotoma(active.id, { label: e.target.value })} />
       </div>
       <div className="sidebar__field">
         <label>Color</label>
@@ -68,20 +65,18 @@ export function ScotomaEditor() {
         <label>Status</label>
         {active.closed ? (
           <button
-            className="toolbar__btn"
-            style={{ background: '#fff', color: '#374151', border: '1px solid #d1d5db' }}
+            className="toolbar__btn editor-secondary-btn"
             onClick={() => updateScotoma(active.id, { closed: false })}
-            title="再び開いて点を追加できるようにする"
+            title="Reopen this scotoma so more points can be added"
           >
             Reopen
           </button>
         ) : (
           <button
-            className="toolbar__btn"
-            style={{ background: '#10b981', color: '#fff', border: '1px solid #059669' }}
+            className="toolbar__btn editor-close-btn"
             onClick={() => updateScotoma(active.id, { closed: true })}
             disabled={active.points.length < 3}
-            title="暗点を閉じて完了する"
+            title="Close and finish this scotoma"
           >
             Close
           </button>

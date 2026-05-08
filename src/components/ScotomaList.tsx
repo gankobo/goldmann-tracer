@@ -9,7 +9,7 @@ export function ScotomaList() {
   const deleteScotoma = useAppStore((s) => s.deleteScotoma);
 
   if (scotomas.length === 0) {
-    return <div style={{ color: '#9ca3af', fontSize: 12 }}>(暗点未作成)</div>;
+    return <div style={{ color: '#9ca3af', fontSize: 12 }}>(No scotomas yet)</div>;
   }
 
   return (
@@ -27,7 +27,7 @@ export function ScotomaList() {
               checked={sc.visible}
               onChange={(e) => updateScotoma(sc.id, { visible: e.target.checked })}
               onClick={(e) => e.stopPropagation()}
-              title="表示/非表示"
+              title="Show or hide"
             />
             <span className="scotoma-row__swatch" style={{ background: sc.color }} />
             <span className="scotoma-row__label">
@@ -41,15 +41,15 @@ export function ScotomaList() {
             </span>
             <button
               className="scotoma-row__btn"
-              title="削除"
+              title="Delete"
               onClick={(e) => {
                 e.stopPropagation();
-                if (confirm(`暗点 "${sc.label}" を削除しますか?`)) {
+                if (confirm(`Delete scotoma "${sc.label}"?`)) {
                   deleteScotoma(sc.id);
                 }
               }}
             >
-              ✕
+              x
             </button>
           </div>
         );

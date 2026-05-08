@@ -6,11 +6,11 @@ import { exportJSON, importJSON } from '../utils/exportJSON';
 import type { Tool } from '../store/types';
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
-  { id: 'pan', label: 'Pan', hint: '移動 (V)' },
-  { id: 'calibrate', label: 'Calibrate', hint: 'キャリブレーション (C)' },
-  { id: 'trace', label: 'Trace', hint: 'トレース (T)' },
-  { id: 'trace-scotoma', label: 'Scotoma', hint: '暗点トレース (S)' },
-  { id: 'edit', label: 'Edit', hint: '編集 (E)' },
+  { id: 'pan', label: 'Pan', hint: 'Move the stage (V)' },
+  { id: 'calibrate', label: 'Calibrate', hint: 'Calibrate image alignment (C)' },
+  { id: 'trace', label: 'Trace', hint: 'Trace an isopter (T)' },
+  { id: 'trace-scotoma', label: 'Scotoma', hint: 'Trace a scotoma (S)' },
+  { id: 'edit', label: 'Edit', hint: 'Edit traced points (E)' },
 ];
 
 export function Toolbar() {
@@ -44,7 +44,7 @@ export function Toolbar() {
       <span className="toolbar__title">Goldmann Tracer</span>
 
       <div className="toolbar__group">
-        <button className="toolbar__btn" onClick={onPickImage} title="画像を開く">
+        <button className="toolbar__btn" onClick={onPickImage} title="Open a visual field image">
           Open Image
         </button>
         <input
@@ -58,7 +58,12 @@ export function Toolbar() {
             e.target.value = '';
           }}
         />
-        <button className="toolbar__btn" disabled={!image} onClick={resetCalibration} title="キャリブレーションをやり直す">
+        <button
+          className="toolbar__btn"
+          disabled={!image}
+          onClick={resetCalibration}
+          title="Clear calibration points and recalibrate"
+        >
           Re-calibrate
         </button>
       </div>
@@ -80,7 +85,7 @@ export function Toolbar() {
       <div style={{ flex: 1 }} />
 
       <div className="toolbar__group">
-        <button className="toolbar__btn" onClick={onPickJson} title="JSON 読み込み">
+        <button className="toolbar__btn" onClick={onPickJson} title="Load a tracing JSON file">
           Load JSON
         </button>
         <input
@@ -95,23 +100,23 @@ export function Toolbar() {
                 try {
                   importJSON(JSON.parse(txt));
                 } catch (err) {
-                  alert('JSON 読み込み失敗: ' + (err as Error).message);
+                  alert('JSON import failed: ' + (err as Error).message);
                 }
               });
             }
             e.target.value = '';
           }}
         />
-        <button className="toolbar__btn" onClick={() => exportJSON()} title="JSONエクスポート">
+        <button className="toolbar__btn" onClick={() => exportJSON()} title="Export tracing JSON">
           Export JSON
         </button>
-        <button className="toolbar__btn" onClick={() => exportPNG()} title="PNGエクスポート">
+        <button className="toolbar__btn" onClick={() => exportPNG()} title="Export PNG image">
           Export PNG
         </button>
-        <button className="toolbar__btn" onClick={() => exportPDF()} title="PDFエクスポート">
+        <button className="toolbar__btn" onClick={() => exportPDF()} title="Export PDF report">
           Export PDF
         </button>
-        <button className="toolbar__btn" onClick={resetAll} title="全てリセット">
+        <button className="toolbar__btn" onClick={resetAll} title="Clear all app data">
           Reset
         </button>
       </div>

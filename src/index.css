@@ -105,6 +105,36 @@ textarea {
   border-color: #2563eb;
 }
 
+.primary-action,
+.scotoma-action {
+  width: 100%;
+  color: #fff;
+  padding: 6px;
+}
+
+.primary-action {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.scotoma-action {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  margin-bottom: 8px;
+}
+
+.editor-secondary-btn {
+  background: #fff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.editor-close-btn {
+  background: #10b981;
+  color: #fff;
+  border: 1px solid #059669;
+}
+
 .toolbar__sep {
   width: 1px;
   height: 24px;
@@ -179,6 +209,13 @@ textarea {
   letter-spacing: 0.04em;
   color: #6b7280;
   font-weight: 600;
+}
+
+.release-note {
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .sidebar__field {
