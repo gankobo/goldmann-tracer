@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+.vite/
+*.log
+.idea/
+.vscode/
+.claude/
+*.tsbuildinfo
+vite.config.d.ts
+vite.config.js
+nul
