@@ -7,6 +7,7 @@ import { compareStimulusDisplayLevelDesc } from '../core/stimulusLevel';
 import { uniqueStimulusStyleRepresentatives } from '../core/stimulusStyleGroups';
 import { getPresetById } from '../data/stimulusPresets';
 import { useAppStore } from '../store/useAppStore';
+import { tStatic } from '../i18n';
 import type { Isopter, Scotoma } from '../store/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -96,9 +97,11 @@ function buildTemplateLayer(eye: 'OD' | 'OS'): SVGElement {
     );
   }
 
-  const horizontalLabel = eye === 'OD' ? { left: 'Nasal', right: 'Temporal' } : { left: 'Temporal', right: 'Nasal' };
-  group.appendChild(text('Superior', 0, -95, labelAttrs('middle')));
-  group.appendChild(text('Inferior', 0, 99, labelAttrs('middle')));
+  const nasal = tStatic('template.nasal');
+  const temporal = tStatic('template.temporal');
+  const horizontalLabel = eye === 'OD' ? { left: nasal, right: temporal } : { left: temporal, right: nasal };
+  group.appendChild(text(tStatic('template.superior'), 0, -95, labelAttrs('middle')));
+  group.appendChild(text(tStatic('template.inferior'), 0, 99, labelAttrs('middle')));
   group.appendChild(text(horizontalLabel.left, -95, 1.5, labelAttrs('end')));
   group.appendChild(text(horizontalLabel.right, 95, 1.5, labelAttrs('start')));
   group.appendChild(line(-2.5, 0, 2.5, 0, { stroke: '#1f2937', 'stroke-width': '0.5' }));
@@ -262,7 +265,7 @@ function buildIsopterLegend(isopters: Isopter[], top: number): SVGElement {
     })
   );
   group.appendChild(
-    text('Isopters', LEGEND_X, top, {
+    text(tStatic('export.isopters'), LEGEND_X, top, {
       'font-size': '5',
       'font-weight': '700',
       fill: '#1f2937',
@@ -270,7 +273,7 @@ function buildIsopterLegend(isopters: Isopter[], top: number): SVGElement {
   );
 
   if (isopters.length === 0) {
-    group.appendChild(text('(none)', LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
+    group.appendChild(text(tStatic('export.none'), LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
     return group;
   }
 
@@ -299,7 +302,7 @@ function buildScotomaLegend(scotomas: Scotoma[], top: number): SVGElement {
     })
   );
   group.appendChild(
-    text('Scotomas', LEGEND_X, top, {
+    text(tStatic('export.scotomas'), LEGEND_X, top, {
       'font-size': '5',
       'font-weight': '700',
       fill: '#1f2937',
@@ -307,7 +310,7 @@ function buildScotomaLegend(scotomas: Scotoma[], top: number): SVGElement {
   );
 
   if (scotomas.length === 0) {
-    group.appendChild(text('(none)', LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
+    group.appendChild(text(tStatic('export.none'), LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
     return group;
   }
 

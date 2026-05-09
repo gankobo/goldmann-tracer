@@ -25,6 +25,8 @@ export function IsopterLayer() {
   const setActiveIsopter = useAppStore((s) => s.setActiveIsopter);
   const movePoint = useAppStore((s) => s.movePoint);
   const deletePoint = useAppStore((s) => s.deletePoint);
+  const beginTransaction = useAppStore((s) => s.beginTransaction);
+  const commitTransaction = useAppStore((s) => s.commitTransaction);
 
   const [dragState, setDragState] = useState<{ isopterId: string; pointIndex: number } | null>(null);
   const groupRef = useRef<SVGGElement>(null);
@@ -39,7 +41,12 @@ export function IsopterLayer() {
     [dragState, movePoint]
   );
 
-  const onMouseUp = useCallback(() => setDragState(null), []);
+  const onMouseUp = useCallback(() => {
+    if (dragState) {
+      commitTransaction();
+    }
+    setDragState(null);
+  }, [dragState, commitTransaction]);
 
   return (
     <g ref={groupRef} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
@@ -114,6 +121,7 @@ export function IsopterLayer() {
                     e.preventDefault();
                     e.stopPropagation();
                     setActiveIsopter(iso.id);
+                    beginTransaction();
                     setDragState({ isopterId: iso.id, pointIndex: idx });
                   }}
                 />

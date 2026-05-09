@@ -1,8 +1,10 @@
 import { useAppStore, useActiveIsopter } from '../store/useAppStore';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
 import { isStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
+import { useT } from '../i18n';
 
 export function IsopterEditor() {
+  const t = useT();
   const active = useActiveIsopter();
   const isopters = useAppStore((s) => s.isopters);
   const updateIsopter = useAppStore((s) => s.updateIsopter);
@@ -10,7 +12,7 @@ export function IsopterEditor() {
   if (!active) {
     return (
       <div style={{ color: '#9ca3af', fontSize: 12 }}>
-        (Select an isopter from the list or create a new one.)
+        {t('editor.selectIsopter')}
       </div>
     );
   }
@@ -18,7 +20,7 @@ export function IsopterEditor() {
   const canEditStyle = isStimulusStyleRepresentative(isopters, active);
   const styleLockTitle = canEditStyle
     ? undefined
-    : 'Style is locked to the first isopter for this stimulus.';
+    : t('editor.styleLocked');
 
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
@@ -45,7 +47,7 @@ export function IsopterEditor() {
   return (
     <div>
       <div className="sidebar__field">
-        <label>Stimulus</label>
+        <label>{t('editor.stimulus')}</label>
         <select value={active.stimulusId} onChange={(e) => onChangeStimulus(e.target.value)}>
           {STIMULUS_PRESETS.map((p) => (
             <option key={p.id} value={p.id}>
@@ -55,7 +57,7 @@ export function IsopterEditor() {
         </select>
       </div>
       <div className="sidebar__field">
-        <label>Color</label>
+        <label>{t('editor.color')}</label>
         <input
           type="color"
           value={active.color}
@@ -66,14 +68,14 @@ export function IsopterEditor() {
         <button
           className="toolbar__btn editor-secondary-btn"
           onClick={onResetColor}
-          title={styleLockTitle ?? 'Restore the preset style'}
+          title={styleLockTitle ?? t('editor.resetStyleHint')}
           disabled={!canEditStyle}
         >
-          Reset
+          {t('editor.resetStyle')}
         </button>
       </div>
       <div className="sidebar__field">
-        <label>Thickness</label>
+        <label>{t('editor.thickness')}</label>
         <input
           type="range"
           min={0.2}
@@ -89,7 +91,7 @@ export function IsopterEditor() {
         </span>
       </div>
       <div className="sidebar__field">
-        <label>Dashed</label>
+        <label>{t('editor.dashed')}</label>
         <input
           type="checkbox"
           checked={active.dashed}
@@ -99,27 +101,27 @@ export function IsopterEditor() {
         />
       </div>
       <div className="sidebar__field">
-        <label>Points</label>
+        <label>{t('editor.points')}</label>
         <span style={{ fontSize: 12, color: '#374151' }}>{active.points.length}</span>
       </div>
       <div className="sidebar__field">
-        <label>Status</label>
+        <label>{t('editor.status')}</label>
         {active.closed ? (
           <button
             className="toolbar__btn editor-secondary-btn"
             onClick={() => updateIsopter(active.id, { closed: false })}
-            title="Reopen this isopter so more points can be added"
+            title={t('editor.reopenIsopterHint')}
           >
-            Reopen
+            {t('editor.reopen')}
           </button>
         ) : (
           <button
             className="toolbar__btn editor-close-btn"
             onClick={() => updateIsopter(active.id, { closed: true })}
             disabled={active.points.length < 3}
-            title="Close and finish this isopter"
+            title={t('editor.closeIsopterHint')}
           >
-            Close
+            {t('editor.close')}
           </button>
         )}
       </div>

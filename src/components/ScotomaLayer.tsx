@@ -21,6 +21,8 @@ export function ScotomaLayer() {
   const setActiveScotoma = useAppStore((s) => s.setActiveScotoma);
   const moveScotomaPoint = useAppStore((s) => s.moveScotomaPoint);
   const deleteScotomaPoint = useAppStore((s) => s.deleteScotomaPoint);
+  const beginTransaction = useAppStore((s) => s.beginTransaction);
+  const commitTransaction = useAppStore((s) => s.commitTransaction);
 
   const [dragState, setDragState] = useState<{ scotomaId: string; pointIndex: number } | null>(null);
   const groupRef = useRef<SVGGElement>(null);
@@ -65,7 +67,12 @@ export function ScotomaLayer() {
     [dragState, moveScotomaPoint]
   );
 
-  const onMouseUp = useCallback(() => setDragState(null), []);
+  const onMouseUp = useCallback(() => {
+    if (dragState) {
+      commitTransaction();
+    }
+    setDragState(null);
+  }, [dragState, commitTransaction]);
 
   return (
     <g ref={groupRef} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
@@ -209,6 +216,7 @@ export function ScotomaLayer() {
                     e.preventDefault();
                     e.stopPropagation();
                     setActiveScotoma(sc.id);
+                    beginTransaction();
                     setDragState({ scotomaId: sc.id, pointIndex: idx });
                   }}
                 />

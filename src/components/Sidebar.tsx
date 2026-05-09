@@ -4,9 +4,11 @@ import { IsopterEditor } from './IsopterEditor';
 import { ScotomaList } from './ScotomaList';
 import { ScotomaEditor } from './ScotomaEditor';
 import { STIMULUS_PRESETS } from '../data/stimulusPresets';
+import { useT } from '../i18n';
 import type { Eye } from '../store/types';
 
 export function Sidebar() {
+  const t = useT();
   const eye = useAppStore((s) => s.eye);
   const setEye = useAppStore((s) => s.setEye);
   const patient = useAppStore((s) => s.patient);
@@ -23,12 +25,12 @@ export function Sidebar() {
   return (
     <aside className="app__sidebar">
       <div className="sidebar__section release-note">
-        <strong>Research / education use only.</strong>
-        <span> Files are processed locally in this browser. Do not use as a medical device.</span>
+        <strong>{t('sidebar.disclaimer')}</strong>
+        <span>{t('sidebar.disclaimerDetail')}</span>
       </div>
 
       <div className="sidebar__section">
-        <h3>Eye</h3>
+        <h3>{t('sidebar.eye')}</h3>
         <div className="eye-toggle">
           {eyes.map((e) => (
             <button
@@ -43,16 +45,16 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar__section patient-form">
-        <h3>Patient / Exam</h3>
+        <h3>{t('sidebar.patient')}</h3>
         <div className="sidebar__field">
-          <label>ID hash</label>
+          <label>{t('sidebar.idHash')}</label>
           <input
             value={patient.patientIdHash}
             onChange={(e) => setPatient({ patientIdHash: e.target.value })}
           />
         </div>
         <div className="sidebar__field">
-          <label>Date</label>
+          <label>{t('sidebar.date')}</label>
           <input
             type="date"
             value={patient.examDate}
@@ -60,43 +62,43 @@ export function Sidebar() {
           />
         </div>
         <div className="sidebar__field">
-          <label>Examiner</label>
+          <label>{t('sidebar.examiner')}</label>
           <input value={patient.examiner} onChange={(e) => setPatient({ examiner: e.target.value })} />
         </div>
         <div className="sidebar__field">
-          <label>VA</label>
+          <label>{t('sidebar.va')}</label>
           <input
-            placeholder="20/20 etc."
+            placeholder={t('sidebar.vaPlaceholder')}
             value={patient.visualAcuity}
             onChange={(e) => setPatient({ visualAcuity: e.target.value })}
           />
         </div>
         <div className="sidebar__field">
-          <label>Refraction</label>
+          <label>{t('sidebar.refraction')}</label>
           <input
-            placeholder="-1.50 cyl..."
+            placeholder={t('sidebar.refractionPlaceholder')}
             value={patient.refraction}
             onChange={(e) => setPatient({ refraction: e.target.value })}
           />
         </div>
         <div className="sidebar__field">
-          <label>Fixation</label>
+          <label>{t('sidebar.fixation')}</label>
           <input
-            placeholder="Good / Fair / Poor"
+            placeholder={t('sidebar.fixationPlaceholder')}
             value={patient.fixationQuality}
             onChange={(e) => setPatient({ fixationQuality: e.target.value })}
           />
         </div>
         <div className="sidebar__field">
-          <label>Comments</label>
+          <label>{t('sidebar.comments')}</label>
           <textarea value={patient.comments} onChange={(e) => setPatient({ comments: e.target.value })} />
         </div>
       </div>
 
       <div className="sidebar__section">
-        <h3>New Isopter</h3>
+        <h3>{t('sidebar.newIsopter')}</h3>
         <div className="sidebar__field">
-          <label>Stimulus</label>
+          <label>{t('sidebar.stimulus')}</label>
           <select value={selectedStimulusId} onChange={(e) => setSelectedStimulusId(e.target.value)}>
             {STIMULUS_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -108,44 +110,44 @@ export function Sidebar() {
         <button
           className="toolbar__btn primary-action"
           disabled={!affineMatrix}
-          title={affineMatrix ? '' : 'Complete calibration before tracing.'}
+          title={affineMatrix ? '' : t('sidebar.calibrateFirst')}
           onClick={() => {
             createIsopterFromPreset(selectedStimulusId);
             setTool('trace');
           }}
         >
-          + Create &amp; Start Tracing
+          {t('sidebar.createAndTrace')}
         </button>
       </div>
 
       <div className="sidebar__section">
-        <h3>Isopters</h3>
+        <h3>{t('sidebar.isopters')}</h3>
         <IsopterList />
       </div>
 
       <div className="sidebar__section">
-        <h3>Edit Active Isopter</h3>
+        <h3>{t('sidebar.editActiveIsopter')}</h3>
         <IsopterEditor />
       </div>
 
       <div className="sidebar__section">
-        <h3>Scotoma</h3>
+        <h3>{t('sidebar.scotoma')}</h3>
         <button
           className="toolbar__btn scotoma-action"
           disabled={!affineMatrix}
-          title={affineMatrix ? '' : 'Complete calibration before tracing.'}
+          title={affineMatrix ? '' : t('sidebar.calibrateFirst')}
           onClick={() => {
             createScotomaFromPreset(selectedStimulusId);
             setTool('trace-scotoma');
           }}
         >
-          + New Scotoma
+          {t('sidebar.newScotoma')}
         </button>
         <ScotomaList />
       </div>
 
       <div className="sidebar__section">
-        <h3>Edit Active Scotoma</h3>
+        <h3>{t('sidebar.editActiveScotoma')}</h3>
         <ScotomaEditor />
       </div>
     </aside>

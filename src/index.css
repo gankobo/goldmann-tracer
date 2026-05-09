@@ -499,3 +499,56 @@ textarea {
   background: #fecaca;
   color: #991b1b;
 }
+
+/* Restore banner (auto-save) */
+.restore-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #eff6ff;
+  border: 1px solid #3b82f6;
+  color: #1e3a5f;
+  padding: 10px 16px;
+  border-radius: 6px;
+  z-index: 10;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.restore-banner__btn {
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #374151;
+}
+
+.restore-banner__btn:hover {
+  background: #f3f4f6;
+}
+
+.restore-banner__btn--primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+.restore-banner__btn--primary:hover {
+  background: #1d4ed8;
+}
+
+.restore-banner__btn--danger {
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+
+.restore-banner__btn--danger:hover {
+  background: #fef2f2;
+}

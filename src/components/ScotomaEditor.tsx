@@ -1,8 +1,10 @@
 import { useAppStore, useActiveScotoma } from '../store/useAppStore';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
 import { isStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
+import { useT } from '../i18n';
 
 export function ScotomaEditor() {
+  const t = useT();
   const active = useActiveScotoma();
   const scotomas = useAppStore((s) => s.scotomas);
   const updateScotoma = useAppStore((s) => s.updateScotoma);
@@ -10,7 +12,7 @@ export function ScotomaEditor() {
   if (!active) {
     return (
       <div style={{ color: '#9ca3af', fontSize: 12 }}>
-        (Select a scotoma or create a new one.)
+        {t('editor.selectScotoma')}
       </div>
     );
   }
@@ -18,7 +20,7 @@ export function ScotomaEditor() {
   const canEditStyle = isStimulusStyleRepresentative(scotomas, active);
   const styleLockTitle = canEditStyle
     ? undefined
-    : 'Style is locked to the first scotoma for this stimulus.';
+    : t('editor.scotomaStyleLocked');
 
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
@@ -29,7 +31,7 @@ export function ScotomaEditor() {
   return (
     <div>
       <div className="sidebar__field">
-        <label>Stimulus</label>
+        <label>{t('editor.stimulus')}</label>
         <select value={active.stimulusId} onChange={(e) => onChangeStimulus(e.target.value)}>
           {STIMULUS_PRESETS.map((p) => (
             <option key={p.id} value={p.id}>
@@ -39,11 +41,11 @@ export function ScotomaEditor() {
         </select>
       </div>
       <div className="sidebar__field">
-        <label>Label</label>
+        <label>{t('editor.label')}</label>
         <input value={active.label} onChange={(e) => updateScotoma(active.id, { label: e.target.value })} />
       </div>
       <div className="sidebar__field">
-        <label>Color</label>
+        <label>{t('editor.color')}</label>
         <input
           type="color"
           value={active.color}
@@ -53,7 +55,7 @@ export function ScotomaEditor() {
         />
       </div>
       <div className="sidebar__field">
-        <label>Thickness</label>
+        <label>{t('editor.thickness')}</label>
         <input
           type="range"
           min={0.2}
@@ -69,27 +71,27 @@ export function ScotomaEditor() {
         </span>
       </div>
       <div className="sidebar__field">
-        <label>Points</label>
+        <label>{t('editor.points')}</label>
         <span style={{ fontSize: 12, color: '#374151' }}>{active.points.length}</span>
       </div>
       <div className="sidebar__field">
-        <label>Status</label>
+        <label>{t('editor.status')}</label>
         {active.closed ? (
           <button
             className="toolbar__btn editor-secondary-btn"
             onClick={() => updateScotoma(active.id, { closed: false })}
-            title="Reopen this scotoma so more points can be added"
+            title={t('editor.reopenScotomaHint')}
           >
-            Reopen
+            {t('editor.reopen')}
           </button>
         ) : (
           <button
             className="toolbar__btn editor-close-btn"
             onClick={() => updateScotoma(active.id, { closed: true })}
             disabled={active.points.length < 3}
-            title="Close and finish this scotoma"
+            title={t('editor.closeScotomaHint')}
           >
-            Close
+            {t('editor.close')}
           </button>
         )}
       </div>

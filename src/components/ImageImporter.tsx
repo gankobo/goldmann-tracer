@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
+import { useT } from '../i18n';
 
-/**
- * Full-stage overlay shown only when no image is loaded.
- * Drag-and-drop or click-to-pick.
- */
 export function ImageImporter() {
+  const t = useT();
   const loadImage = useAppStore((s) => s.loadImage);
   const setTool = useAppStore((s) => s.setTool);
   const [dragOver, setDragOver] = useState(false);
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
-      alert('画像ファイルを指定してください。');
+      alert(t('importer.invalidFile'));
       return;
     }
     const reader = new FileReader();
@@ -55,10 +53,10 @@ export function ImageImporter() {
       style={{ cursor: 'pointer', background: dragOver ? '#dbeafe' : 'rgba(244, 245, 247, 0.95)' }}
     >
       <div className="importer__inner">
-        <h2>Goldmann 視野検査画像を読み込み</h2>
-        <p>画像をドラッグ&ドロップ または クリックしてファイルを選択</p>
+        <h2>{t('importer.title')}</h2>
+        <p>{t('importer.instruction')}</p>
         <p style={{ fontSize: 12, marginTop: 8, color: '#9ca3af' }}>
-          PNG / JPEG / TIFF 等。読み込み後にキャリブレーションへ進みます。
+          {t('importer.formats')}
         </p>
       </div>
     </div>

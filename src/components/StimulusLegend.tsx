@@ -1,14 +1,9 @@
 import { useAppStore, useStimulusIdsInUse } from '../store/useAppStore';
 import { STIMULUS_PRESETS } from '../data/stimulusPresets';
+import { useT } from '../i18n';
 
-/**
- * Bottom-right legend showing all stimulus presets, with checkboxes that auto-check
- * whenever an isopter of that stimulus exists. Clicking the checkbox creates or
- * deletes the corresponding isopter.
- *
- * This realizes the original spec: "右下のサイズ・輝度に対応するチェックボックスも連動して変更される."
- */
 export function StimulusLegend() {
+  const t = useT();
   const presets = STIMULUS_PRESETS;
   const inUse = useStimulusIdsInUse();
   const isopters = useAppStore((s) => s.isopters);
@@ -22,7 +17,7 @@ export function StimulusLegend() {
   const onToggle = (stimulusId: string, willCheck: boolean) => {
     if (willCheck) {
       if (!affineMatrix) {
-        alert('まずキャリブレーションを完了してください。');
+        alert(t('legend.calibrateFirst'));
         return;
       }
       const id = createFromPreset(stimulusId);
@@ -30,18 +25,14 @@ export function StimulusLegend() {
       setSelectedStimulusId(stimulusId);
       setTool('trace');
     } else {
-      // Delete *all* isopters with this stimulus (user can delete one-by-one in sidebar if needed).
       const matching = isopters.filter((i) => i.stimulusId === stimulusId);
       if (matching.length === 0) return;
-      const ok = confirm(
-        `${stimulusId} のイソプター ${matching.length} 個を削除しますか?`
-      );
+      const ok = confirm(t('legend.deleteAll', { stimulus: stimulusId, n: matching.length }));
       if (!ok) return;
       matching.forEach((i) => deleteIsopter(i.id));
     }
   };
 
-  // For visualization: pick the color of the most-recent isopter for that stimulus, else preset default.
   const colorFor = (stimulusId: string): string => {
     const matches = isopters.filter((i) => i.stimulusId === stimulusId);
     if (matches.length > 0) return matches[matches.length - 1].color;
@@ -51,7 +42,7 @@ export function StimulusLegend() {
 
   return (
     <div className="legend" onMouseDown={(e) => e.stopPropagation()}>
-      <h4>Stimuli</h4>
+      <h4>{t('legend.stimuli')}</h4>
       {presets.map((p) => {
         const checked = inUse.has(p.id);
         return (

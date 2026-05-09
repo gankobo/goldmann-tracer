@@ -11,6 +11,7 @@ import {
   screenToImagePixel,
   screenToSvg,
 } from '../core/coordinates';
+import { tStatic } from '../i18n';
 import type { Tool } from '../store/types';
 
 /**
@@ -60,10 +61,28 @@ export function CanvasStage() {
   const [viewport, setViewport] = useState({ tx: 0, ty: 0, scale: 1 });
   const panState = useRef<{ active: boolean; startX: number; startY: number; tx0: number; ty0: number } | null>(null);
 
-  // Hotkeys for tool switching + Enter to close active shape
+  // Hotkeys for tool switching + Enter to close active shape + Undo/Redo
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName?.match(/INPUT|TEXTAREA|SELECT/)) return;
+
+      // Ctrl+Z / Ctrl+Shift+Z for Undo/Redo
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        const state = useAppStore.getState();
+        if (e.shiftKey) {
+          state.redo();
+        } else {
+          state.undo();
+        }
+        return;
+      }
+      // Ctrl+Y for Redo (Windows convention)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        useAppStore.getState().redo();
+        return;
+      }
 
       // Enter closes the active isopter or scotoma
       if (e.key === 'Enter') {
@@ -109,7 +128,7 @@ export function CanvasStage() {
 
       if (tool === 'trace') {
         if (!affineMatrix) {
-          alert('まずキャリブレーションを完了してください。');
+          alert(tStatic('banner.calibrateFirst'));
           return;
         }
         if (!contentGroupRef.current) return;
@@ -127,7 +146,7 @@ export function CanvasStage() {
 
       if (tool === 'trace-scotoma') {
         if (!affineMatrix) {
-          alert('まずキャリブレーションを完了してください。');
+          alert(tStatic('banner.calibrateFirst'));
           return;
         }
         if (!contentGroupRef.current) return;

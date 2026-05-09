@@ -1,11 +1,20 @@
+import { useState, useEffect } from 'react';
 import { Toolbar } from './components/Toolbar';
 import { CanvasStage } from './components/CanvasStage';
 import { Sidebar } from './components/Sidebar';
 import { ImageImporter } from './components/ImageImporter';
 import { StimulusLegend } from './components/StimulusLegend';
 import { useAppStore } from './store/useAppStore';
+import { useT } from './i18n';
+import {
+  initAutoSave,
+  loadSavedSession,
+  restoreSession,
+  clearSavedSession,
+} from './store/persistence';
 
 export default function App() {
+  const t = useT();
   const tool = useAppStore((s) => s.tool);
   const calibrationCount = useAppStore((s) => s.calibrationPoints.length);
   const hasImage = useAppStore((s) => !!s.image);
@@ -22,43 +31,83 @@ export default function App() {
     return sc ? !sc.closed && sc.points.length >= 3 : false;
   });
 
+  // Auto-save: restore banner
+  const [savedSession, setSavedSession] = useState<ReturnType<typeof loadSavedSession>>(null);
+  const [showRestoreBanner, setShowRestoreBanner] = useState(false);
+
+  useEffect(() => {
+    const data = loadSavedSession();
+    if (data) {
+      setSavedSession(data);
+      setShowRestoreBanner(true);
+    }
+    initAutoSave();
+  }, []);
+
+  const onRestore = () => {
+    if (savedSession) {
+      restoreSession(savedSession);
+    }
+    setShowRestoreBanner(false);
+  };
+
+  const onDismiss = () => {
+    setShowRestoreBanner(false);
+  };
+
+  const onClear = () => {
+    clearSavedSession();
+    setShowRestoreBanner(false);
+  };
+
   return (
     <div className="app">
       <Toolbar />
       <div className="app__stage">
         <CanvasStage />
         {!hasImage && <ImageImporter />}
+        {showRestoreBanner && (
+          <div className="restore-banner">
+            <span>{t('autosave.banner')}</span>
+            <button className="restore-banner__btn restore-banner__btn--primary" onClick={onRestore}>
+              {t('autosave.restore')}
+            </button>
+            <button className="restore-banner__btn" onClick={onDismiss}>
+              {t('autosave.dismiss')}
+            </button>
+            <button className="restore-banner__btn restore-banner__btn--danger" onClick={onClear}>
+              {t('autosave.clear')}
+            </button>
+          </div>
+        )}
         {hasImage && tool === 'calibrate' && calibrationCount < 4 && (
           <div className="calib-banner">
-            Calibration {calibrationCount + 1}/4 - click in order: Top (70 deg Sup) - Right
-            (90 deg) - Bottom (70 deg Inf) - Left (90 deg)
+            {t('banner.calibration', { n: String(calibrationCount + 1) })}
           </div>
         )}
         {hasImage && tool === 'trace' && (
           <div className="trace-banner">
-            <span>Trace mode: click to add points. Double-click or press Enter to close.</span>
+            <span>{t('banner.trace')}</span>
             {canCloseIsopter && (
               <button className="banner__finish-btn" onClick={closeActiveIsopter}>
-                Close
+                {t('banner.traceClose')}
               </button>
             )}
           </div>
         )}
         {hasImage && tool === 'trace-scotoma' && (
           <div className="trace-banner trace-banner--scotoma">
-            <span>
-              Scotoma mode: click to add boundary points. Double-click or press Enter to close.
-            </span>
+            <span>{t('banner.scotoma')}</span>
             {canCloseScotoma && (
               <button className="banner__finish-btn" onClick={closeActiveScotoma}>
-                Close
+                {t('banner.traceClose')}
               </button>
             )}
           </div>
         )}
         {hasImage && tool === 'edit' && (
           <div className="editor-banner">
-            Edit mode: drag control points to move them. Shift-click a point to delete it.
+            {t('banner.edit')}
           </div>
         )}
         <StimulusLegend />

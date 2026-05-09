@@ -3,23 +3,31 @@ import { useAppStore } from '../store/useAppStore';
 import { exportPNG } from '../utils/exportPNG';
 import { exportPDF } from '../utils/exportPDF';
 import { exportJSON, importJSON } from '../utils/exportJSON';
+import { useI18n, useT } from '../i18n';
 import type { Tool } from '../store/types';
+import type { Locale } from '../i18n';
 
-const TOOLS: { id: Tool; label: string; hint: string }[] = [
-  { id: 'pan', label: 'Pan', hint: 'Move the stage (V)' },
-  { id: 'calibrate', label: 'Calibrate', hint: 'Calibrate image alignment (C)' },
-  { id: 'trace', label: 'Trace', hint: 'Trace an isopter (T)' },
-  { id: 'trace-scotoma', label: 'Scotoma', hint: 'Trace a scotoma (S)' },
-  { id: 'edit', label: 'Edit', hint: 'Edit traced points (E)' },
+const TOOL_KEYS: { id: Tool; labelKey: string; hintKey: string }[] = [
+  { id: 'pan', labelKey: 'tool.pan', hintKey: 'tool.panHint' },
+  { id: 'calibrate', labelKey: 'tool.calibrate', hintKey: 'tool.calibrateHint' },
+  { id: 'trace', labelKey: 'tool.trace', hintKey: 'tool.traceHint' },
+  { id: 'trace-scotoma', labelKey: 'tool.traceScotoma', hintKey: 'tool.traceScotomaHint' },
+  { id: 'edit', labelKey: 'tool.edit', hintKey: 'tool.editHint' },
 ];
 
 export function Toolbar() {
+  const t = useT();
+  const { locale, setLocale } = useI18n();
   const tool = useAppStore((s) => s.tool);
   const setTool = useAppStore((s) => s.setTool);
   const image = useAppStore((s) => s.image);
   const loadImage = useAppStore((s) => s.loadImage);
   const resetAll = useAppStore((s) => s.resetAll);
   const resetCalibration = useAppStore((s) => s.resetCalibration);
+  const undo = useAppStore((s) => s.undo);
+  const redo = useAppStore((s) => s.redo);
+  const canUndo = useAppStore((s) => s._canUndo);
+  const canRedo = useAppStore((s) => s._canRedo);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
@@ -41,11 +49,11 @@ export function Toolbar() {
 
   return (
     <header className="app__toolbar">
-      <span className="toolbar__title">Goldmann Tracer</span>
+      <span className="toolbar__title">{t('toolbar.title')}</span>
 
       <div className="toolbar__group">
-        <button className="toolbar__btn" onClick={onPickImage} title="Open a visual field image">
-          Open Image
+        <button className="toolbar__btn" onClick={onPickImage} title={t('toolbar.openImageHint')}>
+          {t('toolbar.openImage')}
         </button>
         <input
           ref={fileInputRef}
@@ -62,31 +70,40 @@ export function Toolbar() {
           className="toolbar__btn"
           disabled={!image}
           onClick={resetCalibration}
-          title="Clear calibration points and recalibrate"
+          title={t('toolbar.recalibrateHint')}
         >
-          Re-calibrate
+          {t('toolbar.recalibrate')}
         </button>
       </div>
 
       <div className="toolbar__group">
-        {TOOLS.map((t) => (
+        {TOOL_KEYS.map((tk) => (
           <button
-            key={t.id}
-            className={`toolbar__btn ${tool === t.id ? 'toolbar__btn--active' : ''}`}
-            onClick={() => setTool(t.id)}
-            title={t.hint}
-            disabled={!image && t.id !== 'pan'}
+            key={tk.id}
+            className={`toolbar__btn ${tool === tk.id ? 'toolbar__btn--active' : ''}`}
+            onClick={() => setTool(tk.id)}
+            title={t(tk.hintKey as any)}
+            disabled={!image && tk.id !== 'pan'}
           >
-            {t.label}
+            {t(tk.labelKey as any)}
           </button>
         ))}
+      </div>
+
+      <div className="toolbar__group">
+        <button className="toolbar__btn" onClick={undo} disabled={!canUndo} title={`${t('toolbar.undo')} (Ctrl+Z)`}>
+          {t('toolbar.undo')}
+        </button>
+        <button className="toolbar__btn" onClick={redo} disabled={!canRedo} title={`${t('toolbar.redo')} (Ctrl+Shift+Z)`}>
+          {t('toolbar.redo')}
+        </button>
       </div>
 
       <div style={{ flex: 1 }} />
 
       <div className="toolbar__group">
-        <button className="toolbar__btn" onClick={onPickJson} title="Load a tracing JSON file">
-          Load JSON
+        <button className="toolbar__btn" onClick={onPickJson} title={t('toolbar.loadJsonHint')}>
+          {t('toolbar.loadJson')}
         </button>
         <input
           ref={jsonInputRef}
@@ -100,25 +117,43 @@ export function Toolbar() {
                 try {
                   importJSON(JSON.parse(txt));
                 } catch (err) {
-                  alert('JSON import failed: ' + (err as Error).message);
+                  alert(t('export.jsonFailed') + (err as Error).message);
                 }
               });
             }
             e.target.value = '';
           }}
         />
-        <button className="toolbar__btn" onClick={() => exportJSON()} title="Export tracing JSON">
-          Export JSON
+        <button className="toolbar__btn" onClick={() => exportJSON()} title={t('toolbar.exportJsonHint')}>
+          {t('toolbar.exportJson')}
         </button>
-        <button className="toolbar__btn" onClick={() => exportPNG()} title="Export PNG image">
-          Export PNG
+        <button className="toolbar__btn" onClick={() => exportPNG()} title={t('toolbar.exportPngHint')}>
+          {t('toolbar.exportPng')}
         </button>
-        <button className="toolbar__btn" onClick={() => exportPDF()} title="Export PDF report">
-          Export PDF
+        <button className="toolbar__btn" onClick={() => exportPDF()} title={t('toolbar.exportPdfHint')}>
+          {t('toolbar.exportPdf')}
         </button>
-        <button className="toolbar__btn" onClick={resetAll} title="Clear all app data">
-          Reset
+        <button
+          className="toolbar__btn"
+          onClick={() => {
+            if (confirm(t('toolbar.resetConfirm'))) {
+              resetAll();
+            }
+          }}
+          title={t('toolbar.resetHint')}
+        >
+          {t('toolbar.reset')}
         </button>
+        <select
+          className="toolbar__select"
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as Locale)}
+          title={t('toolbar.language')}
+          style={{ width: 56 }}
+        >
+          <option value="en">EN</option>
+          <option value="ja">JA</option>
+        </select>
       </div>
     </header>
   );

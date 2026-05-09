@@ -14,6 +14,52 @@ import { computeAffineFromCalibration } from '../core/registration';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
 import { findStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
 
+// ── Undo/Redo snapshot system ─────────────────────────────────────────────────
+
+interface Snapshot {
+  isopters: Isopter[];
+  scotomas: Scotoma[];
+  calibrationPoints: PixelPoint[];
+  affineMatrix: AffineMatrix | null;
+  patient: PatientInfo;
+  eye: Eye;
+}
+
+interface UndoState {
+  past: Snapshot[];
+  future: Snapshot[];
+  transactionBase: Snapshot | null;
+}
+
+const MAX_HISTORY = 50;
+
+const undoState: UndoState = {
+  past: [],
+  future: [],
+  transactionBase: null,
+};
+
+function takeSnapshot(s: AppState): Snapshot {
+  return {
+    isopters: s.isopters,
+    scotomas: s.scotomas,
+    calibrationPoints: s.calibrationPoints,
+    affineMatrix: s.affineMatrix,
+    patient: s.patient,
+    eye: s.eye,
+  };
+}
+
+function refreshUndoFlags() {
+  // Trigger a minimal state update so _canUndo/_canRedo selectors re-fire
+  useAppStore.setState({
+    _canUndo: undoState.past.length > 0,
+    _canRedo: undoState.future.length > 0,
+  });
+}
+
+// ── App state interface ───────────────────────────────────────────────────────
+
 interface AppState {
   // ── Image ─────────────────────────────
   image: LoadedImage | null;
@@ -21,17 +67,15 @@ interface AppState {
   clearImage: () => void;
 
   // ── Calibration ───────────────────────
-  calibrationPoints: PixelPoint[]; // image-pixel coords; in click order top, right, bottom, left
+  calibrationPoints: PixelPoint[];
   affineMatrix: AffineMatrix | null;
   addCalibrationPoint: (p: PixelPoint) => void;
   resetCalibration: () => void;
-  /** Move an existing calibration point (e.g. drag-to-fix). Recomputes matrix if 4 set. */
   updateCalibrationPoint: (index: number, p: PixelPoint) => void;
 
   // ── Isopters ──────────────────────────
   isopters: Isopter[];
   activeIsopterId: string | null;
-  /** Create a new isopter from a preset and make it active. Returns the new id. */
   createIsopterFromPreset: (presetId: string) => string;
   setActiveIsopter: (id: string | null) => void;
   addPointToActiveIsopter: (p: DegreePoint) => void;
@@ -39,13 +83,11 @@ interface AppState {
   movePoint: (isopterId: string, pointIndex: number, p: DegreePoint) => void;
   deletePoint: (isopterId: string, pointIndex: number) => void;
   deleteIsopter: (id: string) => void;
-  /** Close (finish) the active isopter. Removes duplicate trailing point from double-click. */
   closeActiveIsopter: () => void;
 
   // ── Scotomas ─────────────────────────
   scotomas: Scotoma[];
   activeScotomaId: string | null;
-  /** Create a new scotoma from a stimulus preset and make it active. Returns the new id. */
   createScotomaFromPreset: (presetId: string) => string;
   setActiveScotoma: (id: string | null) => void;
   addPointToActiveScotoma: (p: DegreePoint) => void;
@@ -53,7 +95,6 @@ interface AppState {
   moveScotomaPoint: (scotomaId: string, pointIndex: number, p: DegreePoint) => void;
   deleteScotomaPoint: (scotomaId: string, pointIndex: number) => void;
   deleteScotoma: (id: string) => void;
-  /** Close (finish) the active scotoma. Removes duplicate trailing point from double-click. */
   closeActiveScotoma: () => void;
 
   // ── Selection / UI ────────────────────
@@ -68,6 +109,18 @@ interface AppState {
   patient: PatientInfo;
   setPatient: (info: Partial<PatientInfo>) => void;
 
+  // ── Reorder (drag & drop) ────────────
+  reorderIsopters: (fromIndex: number, toIndex: number) => void;
+  reorderScotomas: (fromIndex: number, toIndex: number) => void;
+
+  // ── Undo/Redo ─────────────────────────
+  _canUndo: boolean;
+  _canRedo: boolean;
+  undo: () => void;
+  redo: () => void;
+  beginTransaction: () => void;
+  commitTransaction: () => void;
+
   // ── Hydration (for JSON load) ─────────
   hydrate: (snapshot: {
     eye?: Eye;
@@ -79,6 +132,8 @@ interface AppState {
   }) => void;
   resetAll: () => void;
 }
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 const defaultPatient: PatientInfo = {
   patientIdHash: '',
@@ -225,14 +280,27 @@ function applyScotomaUpdate(scotomas: Scotoma[], id: string, updates: Partial<Sc
   return normalizeScotomaStyles(scotomas.map((sc) => (sc.id === id ? nextCurrent : sc)));
 }
 
-export const useAppStore = create<AppState>((set) => ({
+/**
+ * Push the current state onto the undo stack.
+ * Called before each undoable mutation.
+ * Skipped during a drag transaction (beginTransaction/commitTransaction handles it).
+ */
+function pushUndo() {
+  if (undoState.transactionBase) return; // Inside a drag transaction
+  const state = useAppStore.getState();
+  undoState.past.push(takeSnapshot(state));
+  if (undoState.past.length > MAX_HISTORY) undoState.past.shift();
+  undoState.future = [];
+  refreshUndoFlags();
+}
+
+// ── Store ─────────────────────────────────────────────────────────────────────
+
+export const useAppStore = create<AppState>((set, get) => ({
   // Image
   image: null,
   loadImage: (img) =>
     set((state) => {
-      // If a different image (or same image after explicit reload) is being loaded,
-      // invalidate calibration. Isopters remain (they live in degree space and may
-      // still be useful if the user re-calibrates the new image).
       const isNewImage = !state.image || state.image.url !== img.url;
       return {
         image: img,
@@ -244,22 +312,29 @@ export const useAppStore = create<AppState>((set) => ({
   // Calibration
   calibrationPoints: [],
   affineMatrix: null,
-  addCalibrationPoint: (p) =>
+  addCalibrationPoint: (p) => {
+    pushUndo();
     set((state) => {
       if (state.calibrationPoints.length >= 4) return {};
       const next = [...state.calibrationPoints, p];
       const matrix = next.length === 4 ? computeAffineFromCalibration(next) : null;
       return { calibrationPoints: next, affineMatrix: matrix };
-    }),
-  resetCalibration: () => set({ calibrationPoints: [], affineMatrix: null }),
-  updateCalibrationPoint: (index, p) =>
+    });
+  },
+  resetCalibration: () => {
+    pushUndo();
+    set({ calibrationPoints: [], affineMatrix: null });
+  },
+  updateCalibrationPoint: (index, p) => {
+    pushUndo();
     set((state) => {
       const next = [...state.calibrationPoints];
       if (index < 0 || index >= next.length) return {};
       next[index] = p;
       const matrix = next.length === 4 ? computeAffineFromCalibration(next) : state.affineMatrix;
       return { calibrationPoints: next, affineMatrix: matrix };
-    }),
+    });
+  },
 
   // Isopters
   isopters: [],
@@ -270,6 +345,7 @@ export const useAppStore = create<AppState>((set) => ({
       console.warn(`Unknown stimulus preset: ${presetId}`);
       return '';
     }
+    pushUndo();
     const id = uid();
     set((state) => {
       const representative = findStimulusStyleRepresentative(state.isopters, preset.id);
@@ -289,7 +365,8 @@ export const useAppStore = create<AppState>((set) => ({
     return id;
   },
   setActiveIsopter: (id) => set({ activeIsopterId: id, activeScotomaId: null }),
-  addPointToActiveIsopter: (p) =>
+  addPointToActiveIsopter: (p) => {
+    pushUndo();
     set((state) => {
       const id = state.activeIsopterId;
       if (!id) return {};
@@ -297,12 +374,16 @@ export const useAppStore = create<AppState>((set) => ({
         iso.id === id ? { ...iso, points: [...iso.points, p] } : iso
       );
       return { isopters };
-    }),
-  updateIsopter: (id, updates) =>
+    });
+  },
+  updateIsopter: (id, updates) => {
+    pushUndo();
     set((state) => ({
       isopters: applyIsopterUpdate(state.isopters, id, updates),
-    })),
-  movePoint: (isopterId, pointIndex, p) =>
+    }));
+  },
+  movePoint: (isopterId, pointIndex, p) => {
+    pushUndo();
     set((state) => ({
       isopters: state.isopters.map((iso) => {
         if (iso.id !== isopterId) return iso;
@@ -311,28 +392,33 @@ export const useAppStore = create<AppState>((set) => ({
         points[pointIndex] = p;
         return { ...iso, points };
       }),
-    })),
-  deletePoint: (isopterId, pointIndex) =>
+    }));
+  },
+  deletePoint: (isopterId, pointIndex) => {
+    pushUndo();
     set((state) => ({
       isopters: state.isopters.map((iso) => {
         if (iso.id !== isopterId) return iso;
         const points = iso.points.filter((_, i) => i !== pointIndex);
         return { ...iso, points };
       }),
-    })),
-  deleteIsopter: (id) =>
+    }));
+  },
+  deleteIsopter: (id) => {
+    pushUndo();
     set((state) => ({
       isopters: state.isopters.filter((iso) => iso.id !== id),
       activeIsopterId: state.activeIsopterId === id ? null : state.activeIsopterId,
-    })),
-  closeActiveIsopter: () =>
+    }));
+  },
+  closeActiveIsopter: () => {
+    pushUndo();
     set((state) => {
       const id = state.activeIsopterId;
       if (!id) return {};
       return {
         isopters: state.isopters.map((iso) => {
           if (iso.id !== id) return iso;
-          // Remove duplicate trailing point from double-click (within 0.5 deg)
           let pts = iso.points;
           if (pts.length >= 2) {
             const a = pts[pts.length - 2];
@@ -346,7 +432,8 @@ export const useAppStore = create<AppState>((set) => ({
           return { ...iso, points: pts, closed: true };
         }),
       };
-    }),
+    });
+  },
 
   // Scotomas
   scotomas: [],
@@ -357,6 +444,7 @@ export const useAppStore = create<AppState>((set) => ({
       console.warn(`Unknown stimulus preset: ${presetId}`);
       return '';
     }
+    pushUndo();
     const id = uid();
     set((state) => {
       const representative = findStimulusStyleRepresentative(state.scotomas, preset.id);
@@ -382,7 +470,8 @@ export const useAppStore = create<AppState>((set) => ({
     return id;
   },
   setActiveScotoma: (id) => set({ activeScotomaId: id, activeIsopterId: null }),
-  addPointToActiveScotoma: (p) =>
+  addPointToActiveScotoma: (p) => {
+    pushUndo();
     set((state) => {
       const id = state.activeScotomaId;
       if (!id) return {};
@@ -391,12 +480,16 @@ export const useAppStore = create<AppState>((set) => ({
           sc.id === id ? { ...sc, points: [...sc.points, p] } : sc
         ),
       };
-    }),
-  updateScotoma: (id, updates) =>
+    });
+  },
+  updateScotoma: (id, updates) => {
+    pushUndo();
     set((state) => ({
       scotomas: applyScotomaUpdate(state.scotomas, id, updates),
-    })),
-  moveScotomaPoint: (scotomaId, pointIndex, p) =>
+    }));
+  },
+  moveScotomaPoint: (scotomaId, pointIndex, p) => {
+    pushUndo();
     set((state) => ({
       scotomas: state.scotomas.map((sc) => {
         if (sc.id !== scotomaId) return sc;
@@ -405,28 +498,33 @@ export const useAppStore = create<AppState>((set) => ({
         points[pointIndex] = p;
         return { ...sc, points };
       }),
-    })),
-  deleteScotomaPoint: (scotomaId, pointIndex) =>
+    }));
+  },
+  deleteScotomaPoint: (scotomaId, pointIndex) => {
+    pushUndo();
     set((state) => ({
       scotomas: state.scotomas.map((sc) => {
         if (sc.id !== scotomaId) return sc;
         const points = sc.points.filter((_, i) => i !== pointIndex);
         return { ...sc, points };
       }),
-    })),
-  deleteScotoma: (id) =>
+    }));
+  },
+  deleteScotoma: (id) => {
+    pushUndo();
     set((state) => ({
       scotomas: state.scotomas.filter((sc) => sc.id !== id),
       activeScotomaId: state.activeScotomaId === id ? null : state.activeScotomaId,
-    })),
-  closeActiveScotoma: () =>
+    }));
+  },
+  closeActiveScotoma: () => {
+    pushUndo();
     set((state) => {
       const id = state.activeScotomaId;
       if (!id) return {};
       return {
         scotomas: state.scotomas.map((sc) => {
           if (sc.id !== id) return sc;
-          // Remove duplicate trailing point from double-click (within 0.5 deg)
           let pts = sc.points;
           if (pts.length >= 2) {
             const a = pts[pts.length - 2];
@@ -440,19 +538,81 @@ export const useAppStore = create<AppState>((set) => ({
           return { ...sc, points: pts, closed: true };
         }),
       };
-    }),
+    });
+  },
 
   // UI
   tool: 'pan',
   setTool: (t) => set({ tool: t }),
-  selectedStimulusId: STIMULUS_PRESETS[3].id, // I/4e default
+  selectedStimulusId: STIMULUS_PRESETS[3].id,
   setSelectedStimulusId: (id) => set({ selectedStimulusId: id }),
 
   // Patient
   eye: 'OD',
-  setEye: (e) => set({ eye: e }),
+  setEye: (e) => {
+    pushUndo();
+    set({ eye: e });
+  },
   patient: defaultPatient,
-  setPatient: (info) => set((state) => ({ patient: { ...state.patient, ...info } })),
+  setPatient: (info) => {
+    pushUndo();
+    set((state) => ({ patient: { ...state.patient, ...info } }));
+  },
+
+  // Reorder
+  reorderIsopters: (fromIndex, toIndex) => {
+    pushUndo();
+    set((state) => {
+      const arr = [...state.isopters];
+      if (fromIndex < 0 || fromIndex >= arr.length || toIndex < 0 || toIndex >= arr.length) return {};
+      const [item] = arr.splice(fromIndex, 1);
+      arr.splice(toIndex, 0, item);
+      return { isopters: arr };
+    });
+  },
+  reorderScotomas: (fromIndex, toIndex) => {
+    pushUndo();
+    set((state) => {
+      const arr = [...state.scotomas];
+      if (fromIndex < 0 || fromIndex >= arr.length || toIndex < 0 || toIndex >= arr.length) return {};
+      const [item] = arr.splice(fromIndex, 1);
+      arr.splice(toIndex, 0, item);
+      return { scotomas: arr };
+    });
+  },
+
+  // Undo/Redo
+  _canUndo: false,
+  _canRedo: false,
+  undo: () => {
+    if (undoState.past.length === 0) return;
+    const state = get();
+    undoState.future.push(takeSnapshot(state));
+    const prev = undoState.past.pop()!;
+    set(prev);
+    refreshUndoFlags();
+  },
+  redo: () => {
+    if (undoState.future.length === 0) return;
+    const state = get();
+    undoState.past.push(takeSnapshot(state));
+    const next = undoState.future.pop()!;
+    set(next);
+    refreshUndoFlags();
+  },
+  beginTransaction: () => {
+    const state = get();
+    undoState.transactionBase = takeSnapshot(state);
+  },
+  commitTransaction: () => {
+    if (undoState.transactionBase) {
+      undoState.past.push(undoState.transactionBase);
+      if (undoState.past.length > MAX_HISTORY) undoState.past.shift();
+      undoState.future = [];
+      undoState.transactionBase = null;
+      refreshUndoFlags();
+    }
+  },
 
   // Hydration
   hydrate: (snapshot) =>
@@ -464,14 +624,14 @@ export const useAppStore = create<AppState>((set) => ({
           thickness: iso.thickness ?? presetIsopterStyle(iso.stimulusId).thickness,
           dashed: iso.dashed ?? presetIsopterStyle(iso.stimulusId).dashed,
         },
-        closed: iso.closed ?? true, // legacy data without `closed` is treated as closed
+        closed: iso.closed ?? true,
       }));
       const scotomas = (snapshot.scotomas ?? state.scotomas).map((sc) => ({
         ...sc,
-        stimulusId: sc.stimulusId ?? 'I/4e', // legacy data without stimulusId
+        stimulusId: sc.stimulusId ?? 'I/4e',
         color: sc.color ?? DEFAULT_SCOTOMA_COLOR,
         thickness: sc.thickness ?? DEFAULT_SCOTOMA_THICKNESS,
-        closed: sc.closed ?? true, // legacy data without `closed` is treated as closed
+        closed: sc.closed ?? true,
       }));
 
       return {
@@ -484,7 +644,8 @@ export const useAppStore = create<AppState>((set) => ({
           snapshot.affineMatrix !== undefined ? snapshot.affineMatrix : state.affineMatrix,
       };
     }),
-  resetAll: () =>
+  resetAll: () => {
+    pushUndo();
     set({
       image: null,
       calibrationPoints: [],
@@ -495,7 +656,10 @@ export const useAppStore = create<AppState>((set) => ({
       activeScotomaId: null,
       tool: 'pan',
       patient: defaultPatient,
-    }),
+    });
+    // Clear auto-save data
+    try { localStorage.removeItem('goldmann-autosave'); } catch { /* ignore */ }
+  },
 }));
 
 /** Convenience selector: returns the currently active isopter or null. */
