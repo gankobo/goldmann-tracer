@@ -16,7 +16,13 @@ export function IsopterEditor() {
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
     if (!preset) return;
-    updateIsopter(active.id, { stimulusId: preset.id, label: preset.label });
+    updateIsopter(active.id, {
+      stimulusId: preset.id,
+      label: preset.label,
+      color: preset.defaultColor,
+      thickness: preset.defaultThickness,
+      dashed: preset.defaultDashed,
+    });
   };
 
   const onResetColor = () => {
