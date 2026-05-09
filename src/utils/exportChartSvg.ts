@@ -13,6 +13,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXPORT_WIDTH = 1400;
 const EXPORT_HEIGHT = 1000;
 const EXPORT_VIEW_BOX = { x: -125, y: -105, width: 330, height: 210 };
+const EXPORT_TRACE_CLIP_RADIUS = 90;
 const LEGEND_X = 134;
 const LEGEND_TOP = -80;
 const LEGEND_LINE_HEIGHT = 10;
@@ -46,8 +47,7 @@ export function buildExportChartSvg(): ExportChartSvg {
 
   svg.appendChild(rect(EXPORT_VIEW_BOX.x, EXPORT_VIEW_BOX.y, EXPORT_VIEW_BOX.width, EXPORT_VIEW_BOX.height, { fill: '#ffffff' }));
   svg.appendChild(buildTemplateLayer(state.eye));
-  svg.appendChild(buildScotomaLayer(visibleScotomas, visibleIsopters));
-  svg.appendChild(buildIsopterLayer(visibleIsopters));
+  svg.appendChild(buildClippedTraceLayer(visibleScotomas, visibleIsopters));
   svg.appendChild(buildLegend(visibleIsopters, visibleScotomas));
 
   return { svg, width: EXPORT_WIDTH, height: EXPORT_HEIGHT };
@@ -103,6 +103,22 @@ function buildTemplateLayer(eye: 'OD' | 'OS'): SVGElement {
   group.appendChild(text(horizontalLabel.right, 95, 1.5, labelAttrs('start')));
   group.appendChild(line(-2.5, 0, 2.5, 0, { stroke: '#1f2937', 'stroke-width': '0.5' }));
   group.appendChild(line(0, -2.5, 0, 2.5, { stroke: '#1f2937', 'stroke-width': '0.5' }));
+
+  return group;
+}
+
+function buildClippedTraceLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement {
+  const group = el('g');
+  const defs = el('defs');
+  const clipId = 'export-trace-radius-clip';
+  defs.appendChild(clipPathCircle(clipId, EXPORT_TRACE_CLIP_RADIUS));
+  group.appendChild(defs);
+
+  const clipped = el('g');
+  clipped.setAttribute('clip-path', `url(#${clipId})`);
+  clipped.appendChild(buildScotomaLayer(scotomas, isopters));
+  clipped.appendChild(buildIsopterLayer(isopters));
+  group.appendChild(clipped);
 
   return group;
 }
@@ -391,6 +407,14 @@ function setAttrs(node: Element, attrs: Record<string, string>): void {
 function circle(cx: number, cy: number, r: number, attrs: Record<string, string>): SVGCircleElement {
   const node = el('circle');
   setAttrs(node, { cx: String(cx), cy: String(cy), r: String(r), ...attrs });
+  return node;
+}
+
+function clipPathCircle(id: string, r: number): SVGClipPathElement {
+  const node = el('clipPath');
+  node.setAttribute('id', id);
+  node.setAttribute('clipPathUnits', 'userSpaceOnUse');
+  node.appendChild(circle(0, 0, r, {}));
   return node;
 }
 
