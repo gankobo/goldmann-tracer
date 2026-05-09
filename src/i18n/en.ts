@@ -9,6 +9,8 @@ const en = {
   'toolbar.loadJsonHint': 'Load a tracing JSON file',
   'toolbar.exportJson': 'Export JSON',
   'toolbar.exportJsonHint': 'Export tracing JSON',
+  'toolbar.exportScotomaCsv': 'Export CSV',
+  'toolbar.exportScotomaCsvHint': 'Export scotoma solid angle CSV',
   'toolbar.exportPng': 'Export PNG',
   'toolbar.exportPngHint': 'Export PNG image',
   'toolbar.exportPdf': 'Export PDF',

@@ -20,6 +20,9 @@ const ja: Record<string, string> = {
   'toolbar.redo': 'やり直し',
   'toolbar.language': '言語',
 
+  'toolbar.exportScotomaCsv': 'CSV出力',
+  'toolbar.exportScotomaCsvHint': '暗点立体角CSVを出力',
+
   // Tools
   'tool.pan': '移動',
   'tool.panHint': 'ステージを移動 (V)',

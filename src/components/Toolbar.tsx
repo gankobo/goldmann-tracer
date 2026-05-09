@@ -3,6 +3,7 @@ import { useAppStore } from '../store/useAppStore';
 import { exportPNG } from '../utils/exportPNG';
 import { exportPDF } from '../utils/exportPDF';
 import { exportJSON, importJSON } from '../utils/exportJSON';
+import { exportScotomaAreaCSV } from '../utils/exportScotomaAreaCSV';
 import { useI18n, useT } from '../i18n';
 import type { Tool } from '../store/types';
 import type { Locale } from '../i18n';
@@ -126,6 +127,9 @@ export function Toolbar() {
         />
         <button className="toolbar__btn" onClick={() => exportJSON()} title={t('toolbar.exportJsonHint')}>
           {t('toolbar.exportJson')}
+        </button>
+        <button className="toolbar__btn" onClick={() => exportScotomaAreaCSV()} title={t('toolbar.exportScotomaCsvHint')}>
+          {t('toolbar.exportScotomaCsv')}
         </button>
         <button className="toolbar__btn" onClick={() => exportPNG()} title={t('toolbar.exportPngHint')}>
           {t('toolbar.exportPng')}

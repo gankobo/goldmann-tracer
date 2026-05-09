@@ -50,7 +50,7 @@ export function importJSON(snapshot: unknown) {
 
 function filenameForExport(
   s: ReturnType<typeof useAppStore.getState>,
-  ext: 'json' | 'png' | 'pdf'
+  ext: 'json' | 'png' | 'pdf' | 'csv'
 ): string {
   const id = s.patient.patientIdHash || 'unknown';
   const date = s.patient.examDate || new Date().toISOString().slice(0, 10);
@@ -58,6 +58,6 @@ function filenameForExport(
   return `goldmann_${id}_${date}_${eye}.${ext}`;
 }
 
-export function exportFilename(ext: 'json' | 'png' | 'pdf'): string {
+export function exportFilename(ext: 'json' | 'png' | 'pdf' | 'csv'): string {
   return filenameForExport(useAppStore.getState(), ext);
 }
