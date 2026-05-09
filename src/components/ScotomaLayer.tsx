@@ -2,19 +2,16 @@ import { useState, useRef, useCallback, useMemo } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { catmullRomClosedPath, catmullRomOpenPath } from '../core/spline';
 import { screenToSvg, VIEW_BOX_HALF_EXTENT } from '../core/coordinates';
+import { computeClosedHatchSegments } from '../core/hatching';
+import { getScotomaAppearance } from '../core/scotomaAppearance';
+import { isScotomaClearanceIsopter } from '../core/scotomaMasking';
 import type { DegreePoint } from '../store/types';
 
 /**
- * Renders all scotomas as filled regions with hatch patterns and dashed borders.
+ * Renders all scotomas as filled regions with level-specific texture and dashed borders.
  *
- * Rendering order per scotoma (back to front):
- *   1. Semi-transparent color fill
- *   2. Hatch pattern fill (45-degree parallel lines)
- *   3. Dashed stroke border
- *
- * Edit-mode interactions mirror IsopterLayer:
- *   - Drag a control point to move it.
- *   - Shift+click a control point to delete it.
+ * Later-created closed scotomas visually overwrite earlier scotomas by masking
+ * the earlier fill, texture, and border inside the later scotoma region.
  */
 export function ScotomaLayer() {
   const tool = useAppStore((s) => s.tool);
@@ -27,25 +24,41 @@ export function ScotomaLayer() {
 
   const [dragState, setDragState] = useState<{ scotomaId: string; pointIndex: number } | null>(null);
   const groupRef = useRef<SVGGElement>(null);
+  const visibleScotomas = useMemo(
+    () => scotomas.filter((sc) => sc.visible).sort((a, b) => a.createdAt - b.createdAt),
+    [scotomas]
+  );
 
-  // Pre-compute closed isopter paths grouped by stimulusId for ring-scotoma masking
-  const isopterPathsByStimulus = useMemo(() => {
+  const clearancePathsByScotomaId = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const iso of isopters) {
-      if (!iso.closed || !iso.visible || iso.points.length < 3) continue;
-      const path = catmullRomClosedPath(iso.points);
-      if (!path) continue;
-      const arr = map.get(iso.stimulusId) ?? [];
-      arr.push(path);
-      map.set(iso.stimulusId, arr);
+    const visibleIsopters = isopters.filter((iso) => iso.visible);
+    for (const sc of visibleScotomas) {
+      const paths = visibleIsopters
+        .filter((iso) => isScotomaClearanceIsopter(sc, iso))
+        .map((iso) => catmullRomClosedPath(iso.points))
+        .filter(Boolean);
+      if (paths.length > 0) map.set(sc.id, paths);
     }
     return map;
-  }, [isopters]);
+  }, [isopters, visibleScotomas]);
+
+  const overwritePathsByScotomaId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (let i = 0; i < visibleScotomas.length; i++) {
+      const sc = visibleScotomas[i];
+      const paths = visibleScotomas
+        .slice(i + 1)
+        .filter((later) => later.closed && later.points.length >= 3)
+        .map((later) => catmullRomClosedPath(later.points))
+        .filter(Boolean);
+      if (paths.length > 0) map.set(sc.id, paths);
+    }
+    return map;
+  }, [visibleScotomas]);
 
   const onMouseMove = useCallback(
     (e: React.MouseEvent<SVGGElement>) => {
       if (!dragState || !groupRef.current) return;
-      // Use groupRef (inside the pan/zoom group) so zoom/pan offsets are accounted for.
       const deg = screenToSvg(groupRef.current, e);
       moveScotomaPoint(dragState.scotomaId, dragState.pointIndex, deg);
     },
@@ -56,67 +69,43 @@ export function ScotomaLayer() {
 
   return (
     <g ref={groupRef} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}>
-      {/* Shared hatch pattern + ring-scotoma mask definitions */}
       <defs>
-        {scotomas.map((sc) => {
-          // Isopter paths that punch holes in this scotoma (same stimulusId)
-          const holePaths = isopterPathsByStimulus.get(sc.stimulusId) ?? [];
+        {visibleScotomas.map((sc) => {
+          const clearancePaths = clearancePathsByScotomaId.get(sc.id) ?? [];
+          const overwritePaths = overwritePathsByScotomaId.get(sc.id) ?? [];
+          const fillHolePaths = [...clearancePaths, ...overwritePaths];
 
           return (
             <g key={`defs-${sc.id}`}>
-              <pattern
-                id={`scotoma-hatch-${sc.id}`}
-                patternUnits="userSpaceOnUse"
-                width="2.5"
-                height="2.5"
-                patternTransform="rotate(45)"
-              >
-                <line
-                  x1="0" y1="0" x2="0" y2="2.5"
-                  stroke={sc.color}
-                  strokeWidth="0.6"
-                  strokeOpacity="0.7"
-                />
-              </pattern>
-              {/* Ring-scotoma mask: white = show, black = hide (the hole) */}
-              {sc.closed && holePaths.length > 0 && (
-                <mask id={`scotoma-ring-mask-${sc.id}`}>
-                  {/* White background → everything visible by default */}
-                  <rect
-                    x={-VIEW_BOX_HALF_EXTENT}
-                    y={-VIEW_BOX_HALF_EXTENT}
-                    width={2 * VIEW_BOX_HALF_EXTENT}
-                    height={2 * VIEW_BOX_HALF_EXTENT}
-                    fill="white"
-                  />
-                  {/* Black isopter fills → punch holes */}
-                  {holePaths.map((hp, i) => (
-                    <path key={i} d={hp} fill="black" />
-                  ))}
-                </mask>
+              {sc.closed && fillHolePaths.length > 0 && (
+                <ScotomaMask id={`scotoma-fill-mask-${sc.id}`} holePaths={fillHolePaths} />
+              )}
+              {sc.closed && overwritePaths.length > 0 && (
+                <ScotomaMask id={`scotoma-overwrite-mask-${sc.id}`} holePaths={overwritePaths} />
               )}
             </g>
           );
         })}
       </defs>
 
-      {scotomas.map((sc) => {
-        if (!sc.visible) return null;
-
+      {visibleScotomas.map((sc) => {
         const closedPath = sc.closed ? catmullRomClosedPath(sc.points) : '';
         const openPath = !sc.closed ? catmullRomOpenPath(sc.points) : '';
         const path = closedPath || openPath;
         const isActive = sc.id === activeScotomaId;
-        const holePaths = isopterPathsByStimulus.get(sc.stimulusId) ?? [];
-        const hasMask = sc.closed && holePaths.length > 0;
-        const maskAttr = hasMask ? `url(#scotoma-ring-mask-${sc.id})` : undefined;
+        const fillHoleCount =
+          (clearancePathsByScotomaId.get(sc.id) ?? []).length + (overwritePathsByScotomaId.get(sc.id) ?? []).length;
+        const fillMaskAttr = sc.closed && fillHoleCount > 0 ? `url(#scotoma-fill-mask-${sc.id})` : undefined;
+        const overwriteMaskAttr =
+          sc.closed && (overwritePathsByScotomaId.get(sc.id) ?? []).length > 0
+            ? `url(#scotoma-overwrite-mask-${sc.id})`
+            : undefined;
+        const appearance = getScotomaAppearance(sc.stimulusId);
 
         return (
           <g key={sc.id}>
-            {/* Filled region (closed only): semi-transparent color + hatch overlay + dashed border */}
             {path && sc.closed && (
               <>
-                {/* Hit-testing area */}
                 <path
                   d={path}
                   fill="transparent"
@@ -130,25 +119,25 @@ export function ScotomaLayer() {
                     setActiveScotoma(sc.id);
                   }}
                 />
-                {/* Fills wrapped in mask group for ring-scotoma (donut hole) */}
-                <g mask={maskAttr}>
-                  {/* Semi-transparent color fill */}
-                  <path
-                    d={path}
-                    fill={sc.color}
-                    fillOpacity={0.15}
-                    stroke="none"
-                    pointerEvents="none"
-                  />
-                  {/* Hatch pattern fill */}
-                  <path
-                    d={path}
-                    fill={`url(#scotoma-hatch-${sc.id})`}
-                    stroke="none"
-                    pointerEvents="none"
-                  />
+                <g mask={fillMaskAttr}>
+                  <path d={path} fill={sc.color} fillOpacity={appearance.fillOpacity} stroke="none" pointerEvents="none" />
+                  {appearance.hatchFamilies.flatMap((family, familyIndex) =>
+                    computeClosedHatchSegments(sc.points, family.spacing, 16, family.direction).map((segment, index) => (
+                      <line
+                        key={`${familyIndex}-${index}`}
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        stroke={sc.color}
+                        strokeWidth={family.strokeWidth}
+                        strokeOpacity={family.opacity}
+                        strokeDasharray={family.dashArray}
+                        pointerEvents="none"
+                      />
+                    ))
+                  )}
                 </g>
-                {/* Dashed border (outside mask → always visible) */}
                 <path
                   d={path}
                   fill="none"
@@ -156,12 +145,12 @@ export function ScotomaLayer() {
                   strokeWidth={sc.thickness}
                   strokeDasharray={`${sc.thickness * 3} ${sc.thickness * 2}`}
                   strokeLinejoin="round"
+                  mask={overwriteMaskAttr}
                   pointerEvents="none"
                 />
               </>
             )}
 
-            {/* Open curve (in-progress): stroke only, no fill */}
             {path && !sc.closed && (
               <>
                 <path
@@ -189,7 +178,6 @@ export function ScotomaLayer() {
               </>
             )}
 
-            {/* Polyline fallback for <3 points (spline needs at least 3) */}
             {!path && sc.points.length === 2 && (
               <line
                 x1={sc.points[0].x}
@@ -203,7 +191,6 @@ export function ScotomaLayer() {
               />
             )}
 
-            {/* Control points (rendered if active, or if in edit mode) */}
             {(isActive || tool === 'edit') &&
               sc.points.map((p: DegreePoint, idx: number) => (
                 <ScotomaControlPoint
@@ -230,6 +217,31 @@ export function ScotomaLayer() {
         );
       })}
     </g>
+  );
+}
+
+function ScotomaMask({ id, holePaths }: { id: string; holePaths: string[] }) {
+  return (
+    <mask
+      id={id}
+      maskUnits="userSpaceOnUse"
+      maskContentUnits="userSpaceOnUse"
+      x={-VIEW_BOX_HALF_EXTENT}
+      y={-VIEW_BOX_HALF_EXTENT}
+      width={2 * VIEW_BOX_HALF_EXTENT}
+      height={2 * VIEW_BOX_HALF_EXTENT}
+    >
+      <rect
+        x={-VIEW_BOX_HALF_EXTENT}
+        y={-VIEW_BOX_HALF_EXTENT}
+        width={2 * VIEW_BOX_HALF_EXTENT}
+        height={2 * VIEW_BOX_HALF_EXTENT}
+        fill="white"
+      />
+      {holePaths.map((hp, index) => (
+        <path key={index} d={hp} fill="black" />
+      ))}
+    </mask>
   );
 }
 

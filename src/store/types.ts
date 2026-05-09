@@ -37,6 +37,8 @@ export interface StimulusPreset {
   defaultColor: string;
   /** Default isopter stroke thickness in degrees-of-visual-angle line width */
   defaultThickness: number;
+  /** Default isopter stroke dash style */
+  defaultDashed: boolean;
   /** Order in the legend (smaller first) */
   legendOrder: number;
 }

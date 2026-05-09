@@ -1,13 +1,17 @@
-import { STIMULUS_PRESETS } from '../data/stimulusPresets';
 import { VIEW_BOX_HALF_EXTENT } from '../core/coordinates';
 import { catmullRomClosedPath, catmullRomOpenPath } from '../core/spline';
+import { computeClosedHatchSegments, computeRectHatchSegments } from '../core/hatching';
+import { getScotomaAppearance } from '../core/scotomaAppearance';
+import { isScotomaClearanceIsopter } from '../core/scotomaMasking';
+import { compareStimulusDisplayLevelDesc } from '../core/stimulusLevel';
 import { useAppStore } from '../store/useAppStore';
 import type { Isopter, Scotoma } from '../store/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXPORT_WIDTH = 1400;
 const EXPORT_HEIGHT = 1000;
-const LEGEND_X = 112;
+const EXPORT_VIEW_BOX = { x: -125, y: -105, width: 315, height: 210 };
+const LEGEND_X = 122;
 const LEGEND_TOP = -80;
 const LEGEND_LINE_HEIGHT = 10;
 
@@ -28,17 +32,17 @@ export interface ExportChartSvg {
 export function buildExportChartSvg(): ExportChartSvg {
   const state = useAppStore.getState();
   const visibleIsopters = state.isopters.filter((iso) => iso.visible);
-  const visibleScotomas = state.scotomas.filter((sc) => sc.visible);
+  const visibleScotomas = state.scotomas.filter((sc) => sc.visible).sort(byCreatedAt);
 
   const svg = el('svg');
   svg.setAttribute('xmlns', SVG_NS);
   svg.setAttribute('width', String(EXPORT_WIDTH));
   svg.setAttribute('height', String(EXPORT_HEIGHT));
-  svg.setAttribute('viewBox', '-105 -105 275 210');
+  svg.setAttribute('viewBox', `${EXPORT_VIEW_BOX.x} ${EXPORT_VIEW_BOX.y} ${EXPORT_VIEW_BOX.width} ${EXPORT_VIEW_BOX.height}`);
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'Exported Goldmann visual field tracing');
 
-  svg.appendChild(rect(-105, -105, 275, 210, { fill: '#ffffff' }));
+  svg.appendChild(rect(EXPORT_VIEW_BOX.x, EXPORT_VIEW_BOX.y, EXPORT_VIEW_BOX.width, EXPORT_VIEW_BOX.height, { fill: '#ffffff' }));
   svg.appendChild(buildTemplateLayer(state.eye));
   svg.appendChild(buildScotomaLayer(visibleScotomas, visibleIsopters));
   svg.appendChild(buildIsopterLayer(visibleIsopters));
@@ -133,41 +137,23 @@ function buildScotomaLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement
   const defs = el('defs');
   group.appendChild(defs);
 
-  const isopterPathsByStimulus = new Map<string, string[]>();
-  for (const iso of isopters) {
-    if (!iso.closed || iso.points.length < 3) continue;
-    const pathData = catmullRomClosedPath(iso.points);
-    if (!pathData) continue;
-    const paths = isopterPathsByStimulus.get(iso.stimulusId) ?? [];
-    paths.push(pathData);
-    isopterPathsByStimulus.set(iso.stimulusId, paths);
-  }
+  const clearancePathsByScotomaId = buildClearancePathsByScotomaId(scotomas, isopters);
+  const overwritePathsByScotomaId = buildOverwritePathsByScotomaId(scotomas);
 
   for (const sc of scotomas) {
-    const clipId = `export-scotoma-clip-${sc.id}`;
-    const maskId = `export-scotoma-mask-${sc.id}`;
+    const fillMaskId = `export-scotoma-fill-mask-${sc.id}`;
+    const overwriteMaskId = `export-scotoma-overwrite-mask-${sc.id}`;
     const scotomaPath = sc.closed ? catmullRomClosedPath(sc.points) : '';
-    const holePaths = isopterPathsByStimulus.get(sc.stimulusId) ?? [];
+    const clearancePaths = clearancePathsByScotomaId.get(sc.id) ?? [];
+    const overwritePaths = overwritePathsByScotomaId.get(sc.id) ?? [];
+    const fillHolePaths = [...clearancePaths, ...overwritePaths];
 
-    if (scotomaPath) {
-      const clip = el('clipPath');
-      clip.setAttribute('id', clipId);
-      clip.appendChild(path(scotomaPath, { fill: '#000000' }));
-      defs.appendChild(clip);
+    if (sc.closed && scotomaPath && fillHolePaths.length > 0) {
+      defs.appendChild(mask(fillMaskId, fillHolePaths));
     }
 
-    if (sc.closed && scotomaPath && holePaths.length > 0) {
-      const mask = el('mask');
-      mask.setAttribute('id', maskId);
-      mask.appendChild(
-        rect(-VIEW_BOX_HALF_EXTENT, -VIEW_BOX_HALF_EXTENT, 2 * VIEW_BOX_HALF_EXTENT, 2 * VIEW_BOX_HALF_EXTENT, {
-          fill: '#ffffff',
-        })
-      );
-      for (const holePath of holePaths) {
-        mask.appendChild(path(holePath, { fill: '#000000' }));
-      }
-      defs.appendChild(mask);
+    if (sc.closed && scotomaPath && overwritePaths.length > 0) {
+      defs.appendChild(mask(overwriteMaskId, overwritePaths));
     }
   }
 
@@ -175,18 +161,24 @@ function buildScotomaLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement
     const closedPath = sc.closed ? catmullRomClosedPath(sc.points) : '';
     const openPath = !sc.closed ? catmullRomOpenPath(sc.points) : '';
     const pathData = closedPath || openPath;
-    const maskRef =
-      sc.closed && (isopterPathsByStimulus.get(sc.stimulusId) ?? []).length > 0
-        ? `url(#export-scotoma-mask-${sc.id})`
+    const fillHoleCount =
+      (clearancePathsByScotomaId.get(sc.id) ?? []).length + (overwritePathsByScotomaId.get(sc.id) ?? []).length;
+    const fillMaskRef = sc.closed && fillHoleCount > 0 ? `url(#export-scotoma-fill-mask-${sc.id})` : undefined;
+    const overwriteMaskRef =
+      sc.closed && (overwritePathsByScotomaId.get(sc.id) ?? []).length > 0
+        ? `url(#export-scotoma-overwrite-mask-${sc.id})`
         : undefined;
 
     if (pathData && sc.closed) {
       const fillGroup = el('g');
-      if (maskRef) fillGroup.setAttribute('mask', maskRef);
-      fillGroup.appendChild(path(pathData, { fill: sc.color, 'fill-opacity': '0.15', stroke: 'none' }));
-      fillGroup.appendChild(buildHatchLines(sc.id, sc.color));
+      if (fillMaskRef) fillGroup.setAttribute('mask', fillMaskRef);
+      const appearance = getScotomaAppearance(sc.stimulusId);
+      fillGroup.appendChild(path(pathData, { fill: sc.color, 'fill-opacity': String(appearance.fillOpacity), stroke: 'none' }));
+      fillGroup.appendChild(buildHatchLines(sc));
       group.appendChild(fillGroup);
-      group.appendChild(scotomaStroke(pathData, sc));
+      const stroke = scotomaStroke(pathData, sc);
+      if (overwriteMaskRef) stroke.setAttribute('mask', overwriteMaskRef);
+      group.appendChild(stroke);
     } else if (pathData) {
       group.appendChild(scotomaStroke(pathData, sc));
     } else if (sc.points.length === 2) {
@@ -203,78 +195,171 @@ function buildScotomaLayer(scotomas: Scotoma[], isopters: Isopter[]): SVGElement
   return group;
 }
 
+function buildClearancePathsByScotomaId(scotomas: Scotoma[], isopters: Isopter[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const sc of scotomas) {
+    const paths = isopters
+      .filter((iso) => isScotomaClearanceIsopter(sc, iso))
+      .map((iso) => catmullRomClosedPath(iso.points))
+      .filter(Boolean);
+    if (paths.length > 0) map.set(sc.id, paths);
+  }
+  return map;
+}
+
+function buildOverwritePathsByScotomaId(scotomas: Scotoma[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (let i = 0; i < scotomas.length; i++) {
+    const sc = scotomas[i];
+    const paths = scotomas
+      .slice(i + 1)
+      .filter((later) => later.closed && later.points.length >= 3)
+      .map((later) => catmullRomClosedPath(later.points))
+      .filter(Boolean);
+    if (paths.length > 0) map.set(sc.id, paths);
+  }
+  return map;
+}
+
 function buildLegend(isopters: Isopter[], scotomas: Scotoma[]): SVGElement {
   const group = el('g');
-  const rows = STIMULUS_PRESETS.filter(
-    (preset) =>
-      isopters.some((iso) => iso.stimulusId === preset.id) ||
-      scotomas.some((sc) => sc.stimulusId === preset.id)
-  );
+  const isopterRows = [...isopters].sort(byStimulusLevelThenCreatedAt);
+  const scotomaRows = [...scotomas].sort(byStimulusLevelThenCreatedAt);
+  const isopterHeight = legendBoxHeight(isopterRows.length);
+  const scotomaTop = LEGEND_TOP + isopterHeight + 8;
 
+  group.appendChild(buildIsopterLegend(isopterRows, LEGEND_TOP));
+  group.appendChild(buildScotomaLegend(scotomaRows, scotomaTop));
+
+  return group;
+}
+
+function buildIsopterLegend(isopters: Isopter[], top: number): SVGElement {
+  const group = el('g');
   group.appendChild(
-    rect(LEGEND_X - 4, LEGEND_TOP - 10, 53, Math.max(24, rows.length * LEGEND_LINE_HEIGHT + 22), {
+    rect(LEGEND_X - 4, top - 10, 53, legendBoxHeight(isopters.length), {
       fill: '#ffffff',
       stroke: '#d1d5db',
       'stroke-width': '0.4',
     })
   );
   group.appendChild(
-    text('Legend', LEGEND_X, LEGEND_TOP, {
+    text('Isopters', LEGEND_X, top, {
       'font-size': '5',
       'font-weight': '700',
       fill: '#1f2937',
     })
   );
 
-  if (rows.length === 0) {
-    group.appendChild(text('(none)', LEGEND_X, LEGEND_TOP + LEGEND_LINE_HEIGHT, legendTextAttrs()));
+  if (isopters.length === 0) {
+    group.appendChild(text('(none)', LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
     return group;
   }
 
-  rows.forEach((preset, index) => {
-    const y = LEGEND_TOP + LEGEND_LINE_HEIGHT * (index + 1);
-    const iso = [...isopters].reverse().find((item) => item.stimulusId === preset.id);
-    const sc = [...scotomas].reverse().find((item) => item.stimulusId === preset.id);
-    const color = iso?.color ?? sc?.color ?? preset.defaultColor;
-    group.appendChild(line(LEGEND_X, y - 1.4, LEGEND_X + 10, y - 1.4, { stroke: color, 'stroke-width': '1.2' }));
-    if (sc) {
-      group.appendChild(
-        rect(LEGEND_X, y + 1, 10, 3, { fill: sc.color, 'fill-opacity': '0.18', stroke: sc.color, 'stroke-width': '0.4' })
-      );
-      for (let offset = -2; offset <= 10; offset += 3) {
-        group.appendChild(
-          line(LEGEND_X + offset, y + 4, LEGEND_X + offset + 4, y + 1, {
-            stroke: sc.color,
-            'stroke-width': '0.35',
-            'stroke-opacity': '0.85',
-          })
-        );
-      }
-    }
-    group.appendChild(text(preset.label, LEGEND_X + 14, y, legendTextAttrs()));
+  isopters.forEach((iso, index) => {
+    const y = top + LEGEND_LINE_HEIGHT * (index + 1);
+    group.appendChild(
+      line(LEGEND_X, y - 1.4, LEGEND_X + 10, y - 1.4, {
+        stroke: iso.color,
+        'stroke-width': String(iso.thickness),
+        ...(iso.dashed ? { 'stroke-dasharray': `${iso.thickness * 3} ${iso.thickness * 2}` } : {}),
+      })
+    );
+    group.appendChild(text(iso.label, LEGEND_X + 14, y, legendTextAttrs()));
   });
 
   return group;
 }
 
-function buildHatchLines(scotomaId: string, color: string): SVGGElement {
+function buildScotomaLegend(scotomas: Scotoma[], top: number): SVGElement {
   const group = el('g');
-  setAttrs(group, {
-    'clip-path': `url(#export-scotoma-clip-${scotomaId})`,
-    'pointer-events': 'none',
+  group.appendChild(
+    rect(LEGEND_X - 4, top - 10, 53, legendBoxHeight(scotomas.length), {
+      fill: '#ffffff',
+      stroke: '#d1d5db',
+      'stroke-width': '0.4',
+    })
+  );
+  group.appendChild(
+    text('Scotomas', LEGEND_X, top, {
+      'font-size': '5',
+      'font-weight': '700',
+      fill: '#1f2937',
+    })
+  );
+
+  if (scotomas.length === 0) {
+    group.appendChild(text('(none)', LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
+    return group;
+  }
+
+  scotomas.forEach((sc, index) => {
+    const y = top + LEGEND_LINE_HEIGHT * (index + 1);
+    appendScotomaLegendSwatch(group, LEGEND_X, y - 4, 10, 6, sc);
+    group.appendChild(text(sc.label, LEGEND_X + 14, y, legendTextAttrs()));
   });
 
-  for (let offset = -210; offset <= 210; offset += 4) {
-    group.appendChild(
-      line(offset, VIEW_BOX_HALF_EXTENT, offset + 200, -VIEW_BOX_HALF_EXTENT, {
-        stroke: color,
-        'stroke-width': '0.45',
-        'stroke-opacity': '0.7',
-      })
-    );
+  return group;
+}
+
+function buildHatchLines(scotoma: Scotoma): SVGGElement {
+  const group = el('g');
+  group.setAttribute('pointer-events', 'none');
+  const appearance = getScotomaAppearance(scotoma.stimulusId);
+
+  for (const family of appearance.hatchFamilies) {
+    for (const segment of computeClosedHatchSegments(scotoma.points, family.spacing, 16, family.direction)) {
+      group.appendChild(
+        line(segment.x1, segment.y1, segment.x2, segment.y2, {
+          stroke: scotoma.color,
+          'stroke-width': String(family.strokeWidth),
+          'stroke-opacity': String(family.opacity),
+          ...(family.dashArray ? { 'stroke-dasharray': family.dashArray } : {}),
+        })
+      );
+    }
   }
 
   return group;
+}
+
+function appendScotomaLegendSwatch(group: SVGElement, x: number, y: number, width: number, height: number, sc: Scotoma): void {
+  const appearance = getScotomaAppearance(sc.stimulusId);
+  group.appendChild(
+    rect(x, y, width, height, {
+      fill: sc.color,
+      'fill-opacity': String(Math.max(appearance.fillOpacity, 0.18)),
+      stroke: sc.color,
+      'stroke-width': '0.4',
+    })
+  );
+
+  for (const family of appearance.hatchFamilies) {
+    const inset = Math.max(0.35, family.strokeWidth * 0.5);
+    const spacing = Math.max(1.8, family.spacing * 0.55);
+    for (const segment of computeRectHatchSegments(x + inset, y + inset, width - inset * 2, height - inset * 2, spacing, family.direction)) {
+      group.appendChild(
+        line(segment.x1, segment.y1, segment.x2, segment.y2, {
+          stroke: sc.color,
+          'stroke-width': String(Math.max(0.32, family.strokeWidth * 0.8)),
+          'stroke-opacity': String(Math.max(0.75, family.opacity)),
+          ...(family.dashArray ? { 'stroke-dasharray': family.dashArray } : {}),
+        })
+      );
+    }
+  }
+}
+
+function legendBoxHeight(rowCount: number): number {
+  return Math.max(24, rowCount * LEGEND_LINE_HEIGHT + 22);
+}
+
+function byStimulusLevelThenCreatedAt(a: Isopter | Scotoma, b: Isopter | Scotoma): number {
+  return compareStimulusDisplayLevelDesc(a.stimulusId, b.stimulusId) || a.createdAt - b.createdAt;
+}
+
+function byCreatedAt(a: Isopter | Scotoma, b: Isopter | Scotoma): number {
+  return a.createdAt - b.createdAt;
 }
 
 function scotomaStroke(pathData: string, sc: Scotoma): SVGPathElement {
@@ -312,6 +397,26 @@ function line(x1: number, y1: number, x2: number, y2: number, attrs: Record<stri
 function rect(x: number, y: number, width: number, height: number, attrs: Record<string, string>): SVGRectElement {
   const node = el('rect');
   setAttrs(node, { x: String(x), y: String(y), width: String(width), height: String(height), ...attrs });
+  return node;
+}
+
+function mask(id: string, holePaths: string[]): SVGMaskElement {
+  const node = el('mask');
+  node.setAttribute('id', id);
+  node.setAttribute('maskUnits', 'userSpaceOnUse');
+  node.setAttribute('maskContentUnits', 'userSpaceOnUse');
+  node.setAttribute('x', String(-VIEW_BOX_HALF_EXTENT));
+  node.setAttribute('y', String(-VIEW_BOX_HALF_EXTENT));
+  node.setAttribute('width', String(2 * VIEW_BOX_HALF_EXTENT));
+  node.setAttribute('height', String(2 * VIEW_BOX_HALF_EXTENT));
+  node.appendChild(
+    rect(-VIEW_BOX_HALF_EXTENT, -VIEW_BOX_HALF_EXTENT, 2 * VIEW_BOX_HALF_EXTENT, 2 * VIEW_BOX_HALF_EXTENT, {
+      fill: '#ffffff',
+    })
+  );
+  for (const holePath of holePaths) {
+    node.appendChild(path(holePath, { fill: '#000000' }));
+  }
   return node;
 }
 

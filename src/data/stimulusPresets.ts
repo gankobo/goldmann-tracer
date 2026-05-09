@@ -7,14 +7,7 @@ import type { StimulusPreset } from '../store/types';
  * Luminance codes: number 1-4 = 1.0 log unit filter step, letter a-e = 0.1 log unit step.
  * "4e" is the brightest commonly used; "1a" the dimmest.
  *
- * Default colors follow a common (but not universal) clinical convention:
- *   V/4e   bright red    (largest peripheral)
- *   IV/4e  orange
- *   III/4e blue
- *   I/4e   green
- *   I/3e   teal
- *   I/2e   purple
- *   I/1e   gray (innermost)
+ * Defaults are intentionally monochrome; users can recolor individual traces.
  *
  * Reorder, recolor, or extend this list as needed; existing isopters are not affected.
  */
@@ -24,8 +17,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'V/4e',
     size: 'V',
     luminance: '4e',
-    defaultColor: '#d62728',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 1.4,
+    defaultDashed: false,
     legendOrder: 0,
   },
   {
@@ -33,8 +27,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'IV/4e',
     size: 'IV',
     luminance: '4e',
-    defaultColor: '#ff7f0e',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 1.2,
+    defaultDashed: false,
     legendOrder: 1,
   },
   {
@@ -42,8 +37,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'III/4e',
     size: 'III',
     luminance: '4e',
-    defaultColor: '#1f77b4',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 1.0,
+    defaultDashed: true,
     legendOrder: 2,
   },
   {
@@ -51,8 +47,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'I/4e',
     size: 'I',
     luminance: '4e',
-    defaultColor: '#2ca02c',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 0.9,
+    defaultDashed: false,
     legendOrder: 3,
   },
   {
@@ -60,8 +57,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'I/3e',
     size: 'I',
     luminance: '3e',
-    defaultColor: '#17becf',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 0.8,
+    defaultDashed: false,
     legendOrder: 4,
   },
   {
@@ -69,8 +67,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'I/2e',
     size: 'I',
     luminance: '2e',
-    defaultColor: '#9467bd',
-    defaultThickness: 0.6,
+    defaultColor: '#000000',
+    defaultThickness: 0.7,
+    defaultDashed: false,
     legendOrder: 5,
   },
   {
@@ -78,8 +77,9 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     label: 'I/1e',
     size: 'I',
     luminance: '1e',
-    defaultColor: '#7f7f7f',
+    defaultColor: '#000000',
     defaultThickness: 0.6,
+    defaultDashed: false,
     legendOrder: 6,
   },
 ];

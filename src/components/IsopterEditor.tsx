@@ -22,7 +22,11 @@ export function IsopterEditor() {
   const onResetColor = () => {
     const preset = getPresetById(active.stimulusId);
     if (!preset) return;
-    updateIsopter(active.id, { color: preset.defaultColor, thickness: preset.defaultThickness });
+    updateIsopter(active.id, {
+      color: preset.defaultColor,
+      thickness: preset.defaultThickness,
+      dashed: preset.defaultDashed,
+    });
   };
 
   return (
