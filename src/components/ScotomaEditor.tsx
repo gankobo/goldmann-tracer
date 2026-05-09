@@ -1,8 +1,10 @@
 import { useAppStore, useActiveScotoma } from '../store/useAppStore';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
+import { isStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
 
 export function ScotomaEditor() {
   const active = useActiveScotoma();
+  const scotomas = useAppStore((s) => s.scotomas);
   const updateScotoma = useAppStore((s) => s.updateScotoma);
 
   if (!active) {
@@ -12,6 +14,11 @@ export function ScotomaEditor() {
       </div>
     );
   }
+
+  const canEditStyle = isStimulusStyleRepresentative(scotomas, active);
+  const styleLockTitle = canEditStyle
+    ? undefined
+    : 'Style is locked to the first scotoma for this stimulus.';
 
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
@@ -41,6 +48,8 @@ export function ScotomaEditor() {
           type="color"
           value={active.color}
           onChange={(e) => updateScotoma(active.id, { color: e.target.value })}
+          disabled={!canEditStyle}
+          title={styleLockTitle}
         />
       </div>
       <div className="sidebar__field">
@@ -52,6 +61,8 @@ export function ScotomaEditor() {
           step={0.1}
           value={active.thickness}
           onChange={(e) => updateScotoma(active.id, { thickness: Number(e.target.value) })}
+          disabled={!canEditStyle}
+          title={styleLockTitle}
         />
         <span style={{ width: 32, fontSize: 11, color: '#6b7280' }}>
           {active.thickness.toFixed(1)}

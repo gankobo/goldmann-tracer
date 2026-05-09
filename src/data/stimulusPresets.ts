@@ -7,7 +7,7 @@ import type { StimulusPreset } from '../store/types';
  * Luminance codes: number 1-4 = 1.0 log unit filter step, letter a-e = 0.1 log unit step.
  * "4e" is the brightest commonly used; "1a" the dimmest.
  *
- * Defaults are intentionally monochrome; users can recolor individual traces.
+ * Defaults are intentionally monochrome; users can recolor each stimulus level.
  *
  * Reorder, recolor, or extend this list as needed; existing isopters are not affected.
  */
@@ -58,7 +58,7 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     size: 'I',
     luminance: '3e',
     defaultColor: '#000000',
-    defaultThickness: 0.8,
+    defaultThickness: 0.6,
     defaultDashed: false,
     legendOrder: 4,
   },
@@ -68,7 +68,7 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     size: 'I',
     luminance: '2e',
     defaultColor: '#000000',
-    defaultThickness: 0.7,
+    defaultThickness: 0.4,
     defaultDashed: false,
     legendOrder: 5,
   },
@@ -78,7 +78,7 @@ export const STIMULUS_PRESETS: StimulusPreset[] = [
     size: 'I',
     luminance: '1e',
     defaultColor: '#000000',
-    defaultThickness: 0.6,
+    defaultThickness: 0.2,
     defaultDashed: false,
     legendOrder: 6,
   },

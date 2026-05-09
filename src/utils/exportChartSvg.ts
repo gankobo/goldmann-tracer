@@ -4,14 +4,16 @@ import { computeClosedHatchSegments, computeRectHatchSegments } from '../core/ha
 import { getScotomaAppearance } from '../core/scotomaAppearance';
 import { isScotomaClearanceIsopter } from '../core/scotomaMasking';
 import { compareStimulusDisplayLevelDesc } from '../core/stimulusLevel';
+import { uniqueStimulusStyleRepresentatives } from '../core/stimulusStyleGroups';
+import { getPresetById } from '../data/stimulusPresets';
 import { useAppStore } from '../store/useAppStore';
 import type { Isopter, Scotoma } from '../store/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXPORT_WIDTH = 1400;
 const EXPORT_HEIGHT = 1000;
-const EXPORT_VIEW_BOX = { x: -125, y: -105, width: 315, height: 210 };
-const LEGEND_X = 122;
+const EXPORT_VIEW_BOX = { x: -125, y: -105, width: 330, height: 210 };
+const LEGEND_X = 134;
 const LEGEND_TOP = -80;
 const LEGEND_LINE_HEIGHT = 10;
 
@@ -223,8 +225,8 @@ function buildOverwritePathsByScotomaId(scotomas: Scotoma[]): Map<string, string
 
 function buildLegend(isopters: Isopter[], scotomas: Scotoma[]): SVGElement {
   const group = el('g');
-  const isopterRows = [...isopters].sort(byStimulusLevelThenCreatedAt);
-  const scotomaRows = [...scotomas].sort(byStimulusLevelThenCreatedAt);
+  const isopterRows = uniqueStimulusStyleRepresentatives(isopters).sort(byStimulusLevelThenCreatedAt);
+  const scotomaRows = uniqueStimulusStyleRepresentatives(scotomas).sort(byStimulusLevelThenCreatedAt);
   const isopterHeight = legendBoxHeight(isopterRows.length);
   const scotomaTop = LEGEND_TOP + isopterHeight + 8;
 
@@ -265,7 +267,7 @@ function buildIsopterLegend(isopters: Isopter[], top: number): SVGElement {
         ...(iso.dashed ? { 'stroke-dasharray': `${iso.thickness * 3} ${iso.thickness * 2}` } : {}),
       })
     );
-    group.appendChild(text(iso.label, LEGEND_X + 14, y, legendTextAttrs()));
+    group.appendChild(text(stimulusLabel(iso.stimulusId), LEGEND_X + 14, y, legendTextAttrs()));
   });
 
   return group;
@@ -296,7 +298,7 @@ function buildScotomaLegend(scotomas: Scotoma[], top: number): SVGElement {
   scotomas.forEach((sc, index) => {
     const y = top + LEGEND_LINE_HEIGHT * (index + 1);
     appendScotomaLegendSwatch(group, LEGEND_X, y - 4, 10, 6, sc);
-    group.appendChild(text(sc.label, LEGEND_X + 14, y, legendTextAttrs()));
+    group.appendChild(text(stimulusLabel(sc.stimulusId), LEGEND_X + 14, y, legendTextAttrs()));
   });
 
   return group;
@@ -360,6 +362,10 @@ function byStimulusLevelThenCreatedAt(a: Isopter | Scotoma, b: Isopter | Scotoma
 
 function byCreatedAt(a: Isopter | Scotoma, b: Isopter | Scotoma): number {
   return a.createdAt - b.createdAt;
+}
+
+function stimulusLabel(stimulusId: string): string {
+  return getPresetById(stimulusId)?.label ?? stimulusId;
 }
 
 function scotomaStroke(pathData: string, sc: Scotoma): SVGPathElement {

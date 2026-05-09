@@ -12,6 +12,7 @@ import type {
 } from './types';
 import { computeAffineFromCalibration } from '../core/registration';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
+import { findStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
 
 interface AppState {
   // ── Image ─────────────────────────────
@@ -93,6 +94,137 @@ function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+const DEFAULT_SCOTOMA_COLOR = '#000000';
+const DEFAULT_SCOTOMA_THICKNESS = 0.6;
+
+function hasOwn<T extends object>(value: T, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+function pickIsopterStyle(iso: Isopter): Pick<Isopter, 'color' | 'thickness' | 'dashed'> {
+  return {
+    color: iso.color,
+    thickness: iso.thickness,
+    dashed: iso.dashed,
+  };
+}
+
+function pickScotomaStyle(sc: Scotoma): Pick<Scotoma, 'color' | 'thickness'> {
+  return {
+    color: sc.color,
+    thickness: sc.thickness,
+  };
+}
+
+function presetIsopterStyle(presetId: string): Pick<Isopter, 'color' | 'thickness' | 'dashed'> {
+  const preset = getPresetById(presetId);
+  return {
+    color: preset?.defaultColor ?? '#000000',
+    thickness: preset?.defaultThickness ?? 0.9,
+    dashed: preset?.defaultDashed ?? false,
+  };
+}
+
+function defaultScotomaStyle(): Pick<Scotoma, 'color' | 'thickness'> {
+  return {
+    color: DEFAULT_SCOTOMA_COLOR,
+    thickness: DEFAULT_SCOTOMA_THICKNESS,
+  };
+}
+
+function hasIsopterStyleUpdate(updates: Partial<Isopter>): boolean {
+  return hasOwn(updates, 'color') || hasOwn(updates, 'thickness') || hasOwn(updates, 'dashed');
+}
+
+function hasScotomaStyleUpdate(updates: Partial<Scotoma>): boolean {
+  return hasOwn(updates, 'color') || hasOwn(updates, 'thickness');
+}
+
+function normalizeIsopterStyles(isopters: Isopter[]): Isopter[] {
+  return isopters.map((iso) => {
+    const representative = findStimulusStyleRepresentative(isopters, iso.stimulusId);
+    if (!representative) return iso;
+    const style = pickIsopterStyle(representative);
+    if (iso.color === style.color && iso.thickness === style.thickness && iso.dashed === style.dashed) {
+      return iso;
+    }
+    return { ...iso, ...style };
+  });
+}
+
+function normalizeScotomaStyles(scotomas: Scotoma[]): Scotoma[] {
+  return scotomas.map((sc) => {
+    const representative = findStimulusStyleRepresentative(scotomas, sc.stimulusId);
+    if (!representative) return sc;
+    const style = pickScotomaStyle(representative);
+    if (sc.color === style.color && sc.thickness === style.thickness) {
+      return sc;
+    }
+    return { ...sc, ...style };
+  });
+}
+
+function applyIsopterUpdate(isopters: Isopter[], id: string, updates: Partial<Isopter>): Isopter[] {
+  const current = isopters.find((iso) => iso.id === id);
+  if (!current) return isopters;
+
+  const targetStimulusId = updates.stimulusId ?? current.stimulusId;
+  const changesStimulus = targetStimulusId !== current.stimulusId;
+  let nextCurrent: Isopter = { ...current, ...updates, stimulusId: targetStimulusId };
+
+  if (changesStimulus) {
+    const targetRepresentative = findStimulusStyleRepresentative(isopters, targetStimulusId, id);
+    if (targetRepresentative) {
+      nextCurrent = { ...nextCurrent, ...pickIsopterStyle(targetRepresentative) };
+    } else {
+      const fallback = presetIsopterStyle(targetStimulusId);
+      nextCurrent = {
+        ...nextCurrent,
+        color: hasOwn(updates, 'color') ? nextCurrent.color : fallback.color,
+        thickness: hasOwn(updates, 'thickness') ? nextCurrent.thickness : fallback.thickness,
+        dashed: hasOwn(updates, 'dashed') ? nextCurrent.dashed : fallback.dashed,
+      };
+    }
+  } else if (hasIsopterStyleUpdate(updates)) {
+    const representative = findStimulusStyleRepresentative(isopters, current.stimulusId);
+    if (representative && representative.id !== id) {
+      nextCurrent = { ...nextCurrent, ...pickIsopterStyle(representative) };
+    }
+  }
+
+  return normalizeIsopterStyles(isopters.map((iso) => (iso.id === id ? nextCurrent : iso)));
+}
+
+function applyScotomaUpdate(scotomas: Scotoma[], id: string, updates: Partial<Scotoma>): Scotoma[] {
+  const current = scotomas.find((sc) => sc.id === id);
+  if (!current) return scotomas;
+
+  const targetStimulusId = updates.stimulusId ?? current.stimulusId;
+  const changesStimulus = targetStimulusId !== current.stimulusId;
+  let nextCurrent: Scotoma = { ...current, ...updates, stimulusId: targetStimulusId };
+
+  if (changesStimulus) {
+    const targetRepresentative = findStimulusStyleRepresentative(scotomas, targetStimulusId, id);
+    if (targetRepresentative) {
+      nextCurrent = { ...nextCurrent, ...pickScotomaStyle(targetRepresentative) };
+    } else {
+      const fallback = defaultScotomaStyle();
+      nextCurrent = {
+        ...nextCurrent,
+        color: hasOwn(updates, 'color') ? nextCurrent.color : fallback.color,
+        thickness: hasOwn(updates, 'thickness') ? nextCurrent.thickness : fallback.thickness,
+      };
+    }
+  } else if (hasScotomaStyleUpdate(updates)) {
+    const representative = findStimulusStyleRepresentative(scotomas, current.stimulusId);
+    if (representative && representative.id !== id) {
+      nextCurrent = { ...nextCurrent, ...pickScotomaStyle(representative) };
+    }
+  }
+
+  return normalizeScotomaStyles(scotomas.map((sc) => (sc.id === id ? nextCurrent : sc)));
+}
+
 export const useAppStore = create<AppState>((set) => ({
   // Image
   image: null,
@@ -139,19 +271,21 @@ export const useAppStore = create<AppState>((set) => ({
       return '';
     }
     const id = uid();
-    const isopter: Isopter = {
-      id,
-      stimulusId: preset.id,
-      label: preset.label,
-      points: [],
-      color: preset.defaultColor,
-      thickness: preset.defaultThickness,
-      dashed: preset.defaultDashed,
-      visible: true,
-      closed: false,
-      createdAt: Date.now(),
-    };
-    set((state) => ({ isopters: [...state.isopters, isopter], activeIsopterId: id }));
+    set((state) => {
+      const representative = findStimulusStyleRepresentative(state.isopters, preset.id);
+      const style = representative ? pickIsopterStyle(representative) : presetIsopterStyle(preset.id);
+      const isopter: Isopter = {
+        id,
+        stimulusId: preset.id,
+        label: preset.label,
+        points: [],
+        ...style,
+        visible: true,
+        closed: false,
+        createdAt: Date.now(),
+      };
+      return { isopters: [...state.isopters, isopter], activeIsopterId: id };
+    });
     return id;
   },
   setActiveIsopter: (id) => set({ activeIsopterId: id, activeScotomaId: null }),
@@ -166,7 +300,7 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   updateIsopter: (id, updates) =>
     set((state) => ({
-      isopters: state.isopters.map((iso) => (iso.id === id ? { ...iso, ...updates } : iso)),
+      isopters: applyIsopterUpdate(state.isopters, id, updates),
     })),
   movePoint: (isopterId, pointIndex, p) =>
     set((state) => ({
@@ -224,22 +358,27 @@ export const useAppStore = create<AppState>((set) => ({
       return '';
     }
     const id = uid();
-    const scotoma: Scotoma = {
-      id,
-      stimulusId: preset.id,
-      label: `${preset.label} scotoma`,
-      points: [],
-      color: '#000000',
-      thickness: 0.6,
-      visible: true,
-      closed: false,
-      createdAt: Date.now(),
-    };
-    set((state) => ({
-      scotomas: [...state.scotomas, scotoma],
-      activeScotomaId: id,
-      activeIsopterId: null,
-    }));
+    set((state) => {
+      const representative = findStimulusStyleRepresentative(state.scotomas, preset.id);
+      const style = representative ? pickScotomaStyle(representative) : defaultScotomaStyle();
+      return {
+        scotomas: [
+          ...state.scotomas,
+          {
+            id,
+            stimulusId: preset.id,
+            label: `${preset.label} scotoma`,
+            points: [],
+            ...style,
+            visible: true,
+            closed: false,
+            createdAt: Date.now(),
+          },
+        ],
+        activeScotomaId: id,
+        activeIsopterId: null,
+      };
+    });
     return id;
   },
   setActiveScotoma: (id) => set({ activeScotomaId: id, activeIsopterId: null }),
@@ -255,7 +394,7 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   updateScotoma: (id, updates) =>
     set((state) => ({
-      scotomas: state.scotomas.map((sc) => (sc.id === id ? { ...sc, ...updates } : sc)),
+      scotomas: applyScotomaUpdate(state.scotomas, id, updates),
     })),
   moveScotomaPoint: (scotomaId, pointIndex, p) =>
     set((state) => ({
@@ -317,22 +456,34 @@ export const useAppStore = create<AppState>((set) => ({
 
   // Hydration
   hydrate: (snapshot) =>
-    set((state) => ({
-      eye: snapshot.eye ?? state.eye,
-      patient: snapshot.patient ?? state.patient,
-      isopters: (snapshot.isopters ?? state.isopters).map((iso) => ({
+    set((state) => {
+      const isopters = (snapshot.isopters ?? state.isopters).map((iso) => ({
         ...iso,
+        ...{
+          color: iso.color ?? presetIsopterStyle(iso.stimulusId).color,
+          thickness: iso.thickness ?? presetIsopterStyle(iso.stimulusId).thickness,
+          dashed: iso.dashed ?? presetIsopterStyle(iso.stimulusId).dashed,
+        },
         closed: iso.closed ?? true, // legacy data without `closed` is treated as closed
-      })),
-      scotomas: (snapshot.scotomas ?? state.scotomas).map((sc) => ({
+      }));
+      const scotomas = (snapshot.scotomas ?? state.scotomas).map((sc) => ({
         ...sc,
         stimulusId: sc.stimulusId ?? 'I/4e', // legacy data without stimulusId
+        color: sc.color ?? DEFAULT_SCOTOMA_COLOR,
+        thickness: sc.thickness ?? DEFAULT_SCOTOMA_THICKNESS,
         closed: sc.closed ?? true, // legacy data without `closed` is treated as closed
-      })),
-      calibrationPoints: snapshot.calibrationPoints ?? state.calibrationPoints,
-      affineMatrix:
-        snapshot.affineMatrix !== undefined ? snapshot.affineMatrix : state.affineMatrix,
-    })),
+      }));
+
+      return {
+        eye: snapshot.eye ?? state.eye,
+        patient: snapshot.patient ?? state.patient,
+        isopters: normalizeIsopterStyles(isopters),
+        scotomas: normalizeScotomaStyles(scotomas),
+        calibrationPoints: snapshot.calibrationPoints ?? state.calibrationPoints,
+        affineMatrix:
+          snapshot.affineMatrix !== undefined ? snapshot.affineMatrix : state.affineMatrix,
+      };
+    }),
   resetAll: () =>
     set({
       image: null,

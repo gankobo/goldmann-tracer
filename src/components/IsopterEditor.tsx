@@ -1,8 +1,10 @@
 import { useAppStore, useActiveIsopter } from '../store/useAppStore';
 import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
+import { isStimulusStyleRepresentative } from '../core/stimulusStyleGroups';
 
 export function IsopterEditor() {
   const active = useActiveIsopter();
+  const isopters = useAppStore((s) => s.isopters);
   const updateIsopter = useAppStore((s) => s.updateIsopter);
 
   if (!active) {
@@ -12,6 +14,11 @@ export function IsopterEditor() {
       </div>
     );
   }
+
+  const canEditStyle = isStimulusStyleRepresentative(isopters, active);
+  const styleLockTitle = canEditStyle
+    ? undefined
+    : 'Style is locked to the first isopter for this stimulus.';
 
   const onChangeStimulus = (newId: string) => {
     const preset = getPresetById(newId);
@@ -53,11 +60,14 @@ export function IsopterEditor() {
           type="color"
           value={active.color}
           onChange={(e) => updateIsopter(active.id, { color: e.target.value })}
+          disabled={!canEditStyle}
+          title={styleLockTitle}
         />
         <button
           className="toolbar__btn editor-secondary-btn"
           onClick={onResetColor}
-          title="Restore the preset color and thickness"
+          title={styleLockTitle ?? 'Restore the preset style'}
+          disabled={!canEditStyle}
         >
           Reset
         </button>
@@ -71,6 +81,8 @@ export function IsopterEditor() {
           step={0.1}
           value={active.thickness}
           onChange={(e) => updateIsopter(active.id, { thickness: Number(e.target.value) })}
+          disabled={!canEditStyle}
+          title={styleLockTitle}
         />
         <span style={{ width: 32, fontSize: 11, color: '#6b7280' }}>
           {active.thickness.toFixed(1)}
@@ -82,6 +94,8 @@ export function IsopterEditor() {
           type="checkbox"
           checked={active.dashed}
           onChange={(e) => updateIsopter(active.id, { dashed: e.target.checked })}
+          disabled={!canEditStyle}
+          title={styleLockTitle}
         />
       </div>
       <div className="sidebar__field">
