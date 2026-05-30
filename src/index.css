@@ -344,6 +344,28 @@ textarea {
   font-weight: 600;
 }
 
+.legend__row--metric {
+  justify-content: space-between;
+  color: #374151;
+}
+
+.legend__row--note {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.legend__row--total {
+  border-top: 1px solid #e5e7eb;
+  margin-top: 2px;
+  padding-top: 4px;
+  font-weight: 600;
+}
+
+.legend__row__value {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Calibration overlay */
 .calib-banner {
   position: absolute;

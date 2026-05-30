@@ -94,6 +94,9 @@ const en = {
   'legend.stimuli': 'Stimuli',
   'legend.deleteAll': 'Delete {n} isopter(s) for {stimulus}?',
   'legend.calibrateFirst': 'Please complete calibration first.',
+  'legend.scotomaSolidAngle': 'Scotoma Solid Angle',
+  'legend.total': 'Total',
+  'legend.none': '(none)',
 
   // ImageImporter
   'importer.title': 'Load Goldmann Visual Field Image',
@@ -120,6 +123,8 @@ const en = {
   'export.scotomas': 'Scotomas',
   'export.none': '(none)',
   'export.jsonFailed': 'JSON import failed: ',
+  'export.scotomaSolidAngle': 'Scotoma Solid Angle (deg²)',
+  'export.total': 'Total',
 
   // PDF header
   'pdf.title': 'Goldmann Visual Field Report',

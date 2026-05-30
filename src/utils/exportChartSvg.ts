@@ -3,6 +3,7 @@ import { catmullRomClosedPath, catmullRomOpenPath } from '../core/spline';
 import { computeClosedHatchSegments, computeRectHatchSegments } from '../core/hatching';
 import { getScotomaAppearance } from '../core/scotomaAppearance';
 import { isScotomaClearanceIsopter } from '../core/scotomaMasking';
+import { computeScotomaSolidAngleByStimulus } from '../core/solidAngle';
 import { compareStimulusDisplayLevelDesc } from '../core/stimulusLevel';
 import { uniqueStimulusStyleRepresentatives } from '../core/stimulusStyleGroups';
 import { getPresetById } from '../data/stimulusPresets';
@@ -246,13 +247,78 @@ function buildLegend(isopters: Isopter[], scotomas: Scotoma[]): SVGElement {
   const group = el('g');
   const isopterRows = uniqueStimulusStyleRepresentatives(isopters).sort(byStimulusLevelThenCreatedAt);
   const scotomaRows = uniqueStimulusStyleRepresentatives(scotomas).sort(byStimulusLevelThenCreatedAt);
+  const solidAngleRows = computeScotomaSolidAngleByStimulus(scotomas);
   const isopterHeight = legendBoxHeight(isopterRows.length);
   const scotomaTop = LEGEND_TOP + isopterHeight + 8;
+  const scotomaHeight = legendBoxHeight(scotomaRows.length);
+  const solidAngleTop = scotomaTop + scotomaHeight + 8;
 
   group.appendChild(buildIsopterLegend(isopterRows, LEGEND_TOP));
   group.appendChild(buildScotomaLegend(scotomaRows, scotomaTop));
+  group.appendChild(buildScotomaSolidAngleLegend(solidAngleRows, solidAngleTop));
 
   return group;
+}
+
+function buildScotomaSolidAngleLegend(
+  rows: ReturnType<typeof computeScotomaSolidAngleByStimulus>,
+  top: number,
+): SVGElement {
+  const group = el('g');
+  // Rows + header line + TOTAL line.
+  const lineCount = Math.max(1, rows.length) + (rows.length > 0 ? 1 : 0);
+  group.appendChild(
+    rect(LEGEND_X - 4, top - 10, 53, legendBoxHeight(lineCount), {
+      fill: '#ffffff',
+      stroke: '#d1d5db',
+      'stroke-width': '0.4',
+    }),
+  );
+  group.appendChild(
+    text(tStatic('export.scotomaSolidAngle'), LEGEND_X, top, {
+      'font-size': '5',
+      'font-weight': '700',
+      fill: '#1f2937',
+    }),
+  );
+
+  if (rows.length === 0) {
+    group.appendChild(text(tStatic('export.none'), LEGEND_X, top + LEGEND_LINE_HEIGHT, legendTextAttrs()));
+    return group;
+  }
+
+  rows.forEach((row, index) => {
+    const y = top + LEGEND_LINE_HEIGHT * (index + 1);
+    group.appendChild(text(stimulusLabel(row.stimulusId), LEGEND_X, y, legendTextAttrs()));
+    group.appendChild(
+      text(formatDeg2(row.solidAngleDeg2), LEGEND_X + 45, y, {
+        ...legendTextAttrs(),
+        'text-anchor': 'end',
+      }),
+    );
+  });
+
+  const totalDeg2 = rows.reduce((sum, row) => sum + row.solidAngleDeg2, 0);
+  const totalY = top + LEGEND_LINE_HEIGHT * (rows.length + 1);
+  group.appendChild(
+    text(tStatic('export.total'), LEGEND_X, totalY, {
+      ...legendTextAttrs(),
+      'font-weight': '700',
+    }),
+  );
+  group.appendChild(
+    text(formatDeg2(totalDeg2), LEGEND_X + 45, totalY, {
+      ...legendTextAttrs(),
+      'font-weight': '700',
+      'text-anchor': 'end',
+    }),
+  );
+
+  return group;
+}
+
+function formatDeg2(value: number): string {
+  return `${value.toFixed(1)} deg²`;
 }
 
 function buildIsopterLegend(isopters: Isopter[], top: number): SVGElement {

@@ -1,5 +1,6 @@
 import { useAppStore, useStimulusIdsInUse } from '../store/useAppStore';
-import { STIMULUS_PRESETS } from '../data/stimulusPresets';
+import { STIMULUS_PRESETS, getPresetById } from '../data/stimulusPresets';
+import { computeScotomaSolidAngleByStimulus } from '../core/solidAngle';
 import { useT } from '../i18n';
 
 export function StimulusLegend() {
@@ -7,6 +8,7 @@ export function StimulusLegend() {
   const presets = STIMULUS_PRESETS;
   const inUse = useStimulusIdsInUse();
   const isopters = useAppStore((s) => s.isopters);
+  const scotomas = useAppStore((s) => s.scotomas);
   const createFromPreset = useAppStore((s) => s.createIsopterFromPreset);
   const deleteIsopter = useAppStore((s) => s.deleteIsopter);
   const setActiveIsopter = useAppStore((s) => s.setActiveIsopter);
@@ -40,6 +42,11 @@ export function StimulusLegend() {
     return preset?.defaultColor ?? '#888';
   };
 
+  const solidAngleRows = computeScotomaSolidAngleByStimulus(scotomas);
+  const totalDeg2 = solidAngleRows.reduce((sum, row) => sum + row.solidAngleDeg2, 0);
+  const stimulusLabel = (stimulusId: string) => getPresetById(stimulusId)?.label ?? stimulusId;
+  const formatDeg2 = (value: number) => `${value.toFixed(1)} deg²`;
+
   return (
     <div className="legend" onMouseDown={(e) => e.stopPropagation()}>
       <h4>{t('legend.stimuli')}</h4>
@@ -64,6 +71,24 @@ export function StimulusLegend() {
           </label>
         );
       })}
+
+      <h4 style={{ marginTop: 12 }}>{t('legend.scotomaSolidAngle')}</h4>
+      {solidAngleRows.length === 0 ? (
+        <div className="legend__row legend__row--note">{t('legend.none')}</div>
+      ) : (
+        <>
+          {solidAngleRows.map((row) => (
+            <div key={row.stimulusId} className="legend__row legend__row--metric">
+              <span className="legend__row__label">{stimulusLabel(row.stimulusId)}</span>
+              <span className="legend__row__value">{formatDeg2(row.solidAngleDeg2)}</span>
+            </div>
+          ))}
+          <div className="legend__row legend__row--metric legend__row--total">
+            <span className="legend__row__label">{t('legend.total')}</span>
+            <span className="legend__row__value">{formatDeg2(totalDeg2)}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

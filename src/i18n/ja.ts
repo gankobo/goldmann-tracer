@@ -95,6 +95,9 @@ const ja: Record<string, string> = {
   'legend.stimuli': '視標',
   'legend.deleteAll': '{stimulus} のイソプター {n} 個を削除しますか？',
   'legend.calibrateFirst': 'まずキャリブレーションを完了してください。',
+  'legend.scotomaSolidAngle': '暗点立体角',
+  'legend.total': '合計',
+  'legend.none': '(なし)',
 
   // ImageImporter
   'importer.title': 'Goldmann 視野検査画像を読み込み',
@@ -121,6 +124,8 @@ const ja: Record<string, string> = {
   'export.scotomas': '暗点',
   'export.none': '(なし)',
   'export.jsonFailed': 'JSONインポート失敗: ',
+  'export.scotomaSolidAngle': '暗点立体角 (deg²)',
+  'export.total': '合計',
 
   // PDF header
   'pdf.title': 'Goldmann 視野検査レポート',
